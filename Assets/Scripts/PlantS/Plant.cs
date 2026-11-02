@@ -1,0 +1,420 @@
+using System;
+using UnityEngine;
+
+public enum PlantPhase
+{
+    Dead = 4,   // Retoño
+    Seedling = 0, // Plántula
+    Young = 1,    // Joven
+    Mature = 2,   // Madura
+    Full = 3      // Grande (desarrollo completo)
+}
+
+/// <summary>Configuración de UNA fase. Se edita en el Inspector del prefab.</summary>
+[Serializable]
+public class PlantPhaseConfig
+{
+    public PlantPhase phase;
+    public string displayName;
+
+    [Tooltip("Segundos de 'tiempo de crecimiento' acumulado necesarios para ENTRAR a esta fase.")]
+    [Min(0f)] public float startsAtGrowthTime;
+
+    [Tooltip("Altura (cm) que tiene la planta al entrar a esta fase.")]
+    [Min(0f)] public float heightCm;
+
+    [Tooltip("Modelo 3D de esta fase (hijo del prefab). Solo el de la fase actual estará activo.")]
+    public GameObject model;
+
+    [TextArea(2, 3)] public string description;
+}
+
+public readonly struct PlantSnapshot
+{
+    public readonly PlantPhase Phase;
+    public readonly string PhaseName;
+    public readonly float LifetimeSeconds;   // tiempo desde que se plantó
+    public readonly float HeightCm;
+    public readonly bool FertilizerActive;   // ¿fertilizante haciendo efecto ahora?
+    public readonly int FertilizerCount;     // veces que se fertilizó en total
+    public readonly bool GelActive;          // ¿gel haciendo efecto ahora?
+    public readonly int GelCount;            // veces que se aplicó gel en total
+    public readonly float Health;            // 0-100
+    public readonly bool IsDead;
+
+    public PlantSnapshot(PlantPhase phase, string phaseName, float lifetime, float height,
+        bool fertActive, int fertCount, bool gelActive, int gelCount, float health, bool dead)
+    {
+        Phase = phase; PhaseName = phaseName; LifetimeSeconds = lifetime; HeightCm = height;
+        FertilizerActive = fertActive; FertilizerCount = fertCount;
+        GelActive = gelActive; GelCount = gelCount; Health = health; IsDead = dead;
+    }
+}
+
+public class Plant : MonoBehaviour
+{
+    // ---------------------------------- CONFIGURACIÓN ----------------------------------
+
+    [Header("Identidad")]
+    [Tooltip("Nombre que se muestra en el panel de información.")]
+    [SerializeField] private string plantName = "Planta";
+
+    [Header("Fases (5)")]
+    [SerializeField] private PlantPhaseConfig[] phases = new PlantPhaseConfig[5];
+
+    [Header("Tiempo")]
+    [Tooltip("Multiplicador global de velocidad (lo controla el manager o un slider).")]
+    [SerializeField, Min(0f)] private float timeScale = 1f;
+
+    [Header("Salud")]
+    [SerializeField, Range(0f, 100f)] private float startHealth = 80f;
+    [Tooltip("Puntos de salud que se pierden por segundo de forma natural.")]
+    [SerializeField, Min(0f)] private float baseHealthDecayPerSecond = 0.6f;
+    [Tooltip("Salud que recupera cada riego.")]
+    [SerializeField, Min(0f)] private float waterHealthRestore = 25f;
+
+    [Header("Fertilizante NPK")]
+    [SerializeField, Min(0f)] private float fertilizerDuration = 30f;
+    [Tooltip("Bonus de velocidad de crecimiento mientras dura. 0.5 = +50%.")]
+    [SerializeField, Min(0f)] private float fertilizerGrowthBonus = 0.5f;
+    [Tooltip("Salud que se recupera al aplicarlo.")]
+    [SerializeField, Min(0f)] private float fertilizerHealthBoost = 10f;
+
+    [Header("Hidrogel de liberación lenta")]
+    [SerializeField, Min(0f)] private float gelDuration = 90f;
+    [Tooltip("Bonus de crecimiento mientras dura (menor que el fertilizante pero más duradero).")]
+    [SerializeField, Min(0f)] private float gelGrowthBonus = 0.25f;
+    [Tooltip("Reducción de la pérdida de salud mientras dura. 0.7 = pierde 70% menos.")]
+    [SerializeField, Range(0f, 1f)] private float gelDecayReduction = 0.7f;
+
+    [Header("Visual 3D")]
+    [Tooltip("Objeto hijo que se escala al crecer. Ponle aquí el collider. Si está vacío se usa la raíz.")]
+    [SerializeField] private Transform visualRoot;
+    [Tooltip("Si está activo, la planta crece de forma continua escalando el VisualRoot.")]
+    [SerializeField] private bool scaleWithHeight = true;
+    [SerializeField, Min(0.01f)] private float minVisualScale = 0.5f;
+    [SerializeField, Min(0.01f)] private float maxVisualScale = 1f;
+    [Tooltip("Opcional: Animator con parámetro int 'Phase'.")]
+    [SerializeField] private Animator animator;
+
+    [Header("Muerte")]
+    [Tooltip("Modelo 3D que se muestra cuando la salud llega a 0 (hijo de VisualRoot, déjalo DESACTIVADO). " +
+             "Si está vacío, se conserva el último modelo teñido de marrón.")]
+    [SerializeField] private GameObject deadModel;
+    [SerializeField, TextArea(2, 3)] private string deadDescription = "La planta se marchitó por falta de cuidados.";
+
+    [Header("Tinte por salud (opcional)")]
+    [Tooltip("Renderers a teñir según la salud (hojas, tallo...).")]
+    [SerializeField] private Renderer[] tintRenderers;
+    [SerializeField] private Color healthyColor = Color.white;
+    [SerializeField] private Color weakColor = new Color(0.85f, 0.8f, 0.4f);
+    [SerializeField] private Color deadColor = new Color(0.35f, 0.25f, 0.15f);
+
+    // ------------------------------------ ESTADO ---------------------------------------
+
+    private float _lifetime;
+    private float _growthTime;
+    private float _health;
+    private float _fertilizerTimeLeft;
+    private float _gelTimeLeft;
+    private int _fertilizerCount;
+    private int _gelCount;
+    private int _phaseIndex = -1;
+    private float _heightCm;
+    private bool _isDead;
+    private float _lastTintedHealth = -999f;
+
+    private MaterialPropertyBlock _propBlock; // evita crear materiales nuevos al teñir
+    private static readonly int PhaseHash = Animator.StringToHash("Phase");
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP / HDRP
+    private static readonly int ColorId = Shader.PropertyToID("_Color");         // Built-in
+
+    // ------------------------------------ EVENTOS --------------------------------------
+
+    /// <summary>Cambió de fase (para sonidos, partículas, UI...).</summary>
+    public event Action<Plant, PlantPhaseConfig> OnPhaseChanged;
+    /// <summary>El jugador aplicó una acción o cambió algo importante.</summary>
+    public event Action<Plant> OnStateChanged;
+    /// <summary>La salud llegó a 0.</summary>
+    public event Action<Plant> OnDied;
+
+    // ------------------------------- PROPIEDADES PÚBLICAS ------------------------------
+
+    public bool IsDead => _isDead;
+    public PlantPhase CurrentPhase => phases[Mathf.Max(0, _phaseIndex)].phase;
+
+    /// <summary>Nombre de la planta para mostrar en UI.</summary>
+    public string PlantName => plantName;
+
+    /// <summary>Texto didáctico de la fase actual.</summary>
+    public string PhaseDescription => _isDead ? deadDescription : phases[Mathf.Max(0, _phaseIndex)].description;
+
+    /// <summary>Segundos restantes de efecto del fertilizante (0 si no está activo).</summary>
+    public float FertilizerTimeLeft => _fertilizerTimeLeft;
+
+    /// <summary>Segundos restantes de efecto del gel (0 si no está activo).</summary>
+    public float GelTimeLeft => _gelTimeLeft;
+
+    /// <summary>Progreso global 0-1 desde retoño hasta planta grande.</summary>
+    public float GrowthProgress =>
+        Mathf.Clamp01(_growthTime / Mathf.Max(0.0001f, phases[phases.Length - 1].startsAtGrowthTime));
+
+    // =====================================================================================
+    //  CICLO DE VIDA DE UNITY
+    // =====================================================================================
+
+    private void Awake()
+    {
+        _propBlock = new MaterialPropertyBlock();
+        if (visualRoot == null) visualRoot = transform; // respaldo si no se asignó
+    }
+
+    private void OnEnable()
+    {
+        // Cada vez que se instancia/activa el prefab, el estado arranca limpio.
+        ResetPlant();
+    }
+
+    /// <summary>
+    /// Se llama al añadir el componente o con "Reset" en el Inspector.
+    /// Rellena 5 fases por defecto para que el prefab funcione "de fábrica".
+    /// </summary>
+    private void Reset()
+    {
+        phases = new[]
+        {
+            new PlantPhaseConfig { phase = PlantPhase.Dead,   displayName = "Marchita",   startsAtGrowthTime = 0f,   heightCm = 2f,  description = "Se murio" },
+            new PlantPhaseConfig { phase = PlantPhase.Seedling, displayName = "Plántula", startsAtGrowthTime = 20f,  heightCm = 8f,  description = "Aparecen las primeras hojas." },
+            new PlantPhaseConfig { phase = PlantPhase.Young,    displayName = "Joven",    startsAtGrowthTime = 50f,  heightCm = 20f, description = "Crece el tallo y las raíces." },
+            new PlantPhaseConfig { phase = PlantPhase.Mature,   displayName = "Madura",   startsAtGrowthTime = 90f,  heightCm = 40f, description = "Follaje denso y fuerte." },
+            new PlantPhaseConfig { phase = PlantPhase.Full,     displayName = "Grande",   startsAtGrowthTime = 140f, heightCm = 60f, description = "Desarrollo completo." },
+        };
+    }
+
+    private void Update()
+    {
+        if (_isDead) return;
+
+        // Delta de tiempo escalado: independiente de los FPS.
+        float dt = Time.deltaTime * timeScale;
+        if (dt <= 0f) return; // simulación en pausa
+
+        _lifetime += dt;                              // 1) el tiempo de vida siempre avanza
+        TickEffects(dt);                              // 2) consumimos duración de fertilizante/gel
+        TickHealth(dt);                               // 3) la salud se degrada de forma natural
+        if (_isDead) return;                          //    (pudo morir en el paso anterior)
+        _growthTime += dt * GetGrowthMultiplier();    // 4) crecimiento afectado por las acciones
+
+        UpdatePhaseAndHeight();                       // 5) recalcula fase, altura y modelo
+        UpdateTint(false);                            // 6) color según salud
+    }
+
+    // =====================================================================================
+    //  ACCIONES DEL JUGADOR (API pública)
+    // =====================================================================================
+
+    /// <summary>Aplica fertilizante NPK: acelera el crecimiento un tiempo y da un poco de salud.</summary>
+    public bool ApplyFertilizer()
+    {
+        if (_isDead) return false;
+        _fertilizerTimeLeft = fertilizerDuration; // si ya había, se renueva (no se acumula)
+        _fertilizerCount++;
+        AddHealth(fertilizerHealthBoost);
+        UpdateTint(true);
+        OnStateChanged?.Invoke(this);
+        return true;
+    }
+
+    /// <summary>Aplica hidrogel: efecto largo, retiene agua y reduce el desgaste de salud.</summary>
+    public bool ApplyGel()
+    {
+        if (_isDead) return false;
+        _gelTimeLeft = gelDuration;
+        _gelCount++;
+        OnStateChanged?.Invoke(this);
+        return true;
+    }
+
+    /// <summary>Riega la planta: recupera salud.</summary>
+    public bool Water()
+    {
+        if (_isDead) return false;
+        AddHealth(waterHealthRestore);
+        UpdateTint(true);
+        OnStateChanged?.Invoke(this);
+        return true;
+    }
+
+    /// <summary>Cambia la velocidad de simulación (0 = pausa).</summary>
+    public void SetTimeScale(float scale) => timeScale = Mathf.Max(0f, scale);
+
+    /// <summary>Devuelve el estado actual como una foto inmutable (para UI, guardado, etc.).</summary>
+    public PlantSnapshot GetSnapshot()
+    {
+        PlantPhaseConfig cfg = phases[Mathf.Max(0, _phaseIndex)];
+        return new PlantSnapshot(cfg.phase, cfg.displayName, _lifetime, _heightCm,
+            _fertilizerTimeLeft > 0f, _fertilizerCount, _gelTimeLeft > 0f, _gelCount,
+            _health, _isDead);
+    }
+
+    /// <summary>Deja la planta como recién plantada (retoño).</summary>
+    public void ResetPlant()
+    {
+        _lifetime = 0f; _growthTime = 0f; _health = startHealth;
+        _fertilizerTimeLeft = 0f; _gelTimeLeft = 0f;
+        _fertilizerCount = 0; _gelCount = 0;
+        _isDead = false; _phaseIndex = -1;
+        if (deadModel != null) deadModel.SetActive(false); // al reiniciar, vuelve a vivir
+
+        if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+        if (visualRoot == null) visualRoot = transform;
+
+        UpdatePhaseAndHeight();
+        UpdateTint(true);
+        OnStateChanged?.Invoke(this);
+    }
+
+    // =====================================================================================
+    //  LÓGICA INTERNA
+    // =====================================================================================
+
+    /// <summary>Resta tiempo restante a los efectos activos.</summary>
+    private void TickEffects(float dt)
+    {
+        if (_fertilizerTimeLeft > 0f) _fertilizerTimeLeft = Mathf.Max(0f, _fertilizerTimeLeft - dt);
+        if (_gelTimeLeft > 0f) _gelTimeLeft = Mathf.Max(0f, _gelTimeLeft - dt);
+    }
+
+    /// <summary>Degrada la salud; el gel reduce esa degradación.</summary>
+    private void TickHealth(float dt)
+    {
+        float decay = baseHealthDecayPerSecond;
+        if (_gelTimeLeft > 0f) decay *= (1f - gelDecayReduction);
+
+        _health = Mathf.Max(0f, _health - decay * dt);
+
+        if (_health <= 0f)
+        {
+            _isDead = true;
+            ShowDeadModel(); // cambia al modelo de planta muerta
+            UpdateTint(true);
+            OnDied?.Invoke(this);
+            OnStateChanged?.Invoke(this);
+        }
+    }
+
+    /// <summary>
+    /// Velocidad de crecimiento = 1 + bonus(fertilizante) + bonus(gel), multiplicado por un factor de salud.
+    /// Una planta enferma crece lento aunque tenga fertilizante.
+    /// </summary>
+    private float GetGrowthMultiplier()
+    {
+        float multiplier = 1f;
+        if (_fertilizerTimeLeft > 0f) multiplier += fertilizerGrowthBonus;
+        if (_gelTimeLeft > 0f) multiplier += gelGrowthBonus;
+
+        // Salud 100% -> x1.0 ; salud 0% -> x0.3
+        float healthFactor = Mathf.Lerp(0.3f, 1f, _health / 100f);
+        return multiplier * healthFactor;
+    }
+
+    private void AddHealth(float amount) => _health = Mathf.Clamp(_health + amount, 0f, 100f);
+
+    /// <summary>Recalcula fase, altura y apariencia según _growthTime.</summary>
+    private void UpdatePhaseAndHeight()
+    {
+        // --- Fase: la última cuyo umbral ya fue superado ---
+        int newIndex = 0;
+        for (int i = 0; i < phases.Length; i++)
+            if (_growthTime >= phases[i].startsAtGrowthTime) newIndex = i;
+
+        // --- Altura: interpolación suave entre la fase actual y la siguiente ---
+        PlantPhaseConfig current = phases[newIndex];
+        if (newIndex < phases.Length - 1)
+        {
+            PlantPhaseConfig next = phases[newIndex + 1];
+            float span = Mathf.Max(0.0001f, next.startsAtGrowthTime - current.startsAtGrowthTime);
+            float t = Mathf.Clamp01((_growthTime - current.startsAtGrowthTime) / span);
+            _heightCm = Mathf.Lerp(current.heightCm, next.heightCm, t);
+        }
+        else
+        {
+            _heightCm = current.heightCm; // fase final: altura máxima
+        }
+
+        ApplyVisualScale();
+
+        // --- Cambio de fase: solo entonces cambiamos de modelo y avisamos ---
+        if (newIndex != _phaseIndex)
+        {
+            _phaseIndex = newIndex;
+            ShowPhaseModel(newIndex);
+            if (animator != null) animator.SetInteger(PhaseHash, (int)current.phase);
+            OnPhaseChanged?.Invoke(this, current);
+            OnStateChanged?.Invoke(this);
+        }
+    }
+
+    /// <summary>Activa solo el modelo 3D de la fase actual y oculta los demás.</summary>
+    private void ShowPhaseModel(int activeIndex)
+    {
+        for (int i = 0; i < phases.Length; i++)
+        {
+            if (phases[i].model != null)
+                phases[i].model.SetActive(i == activeIndex);
+        }
+    }
+
+    /// <summary>Oculta los modelos de las fases y muestra el modelo de planta muerta.</summary>
+    private void ShowDeadModel()
+    {
+        if (deadModel == null) return; // sin modelo de muerta: se queda el último, teñido de marrón
+
+        for (int i = 0; i < phases.Length; i++)
+            if (phases[i].model != null) phases[i].model.SetActive(false);
+
+        deadModel.SetActive(true);
+    }
+
+    /// <summary>La escala sigue a la altura real, así que crece de forma continua.</summary>
+    private void ApplyVisualScale()
+    {
+        if (!scaleWithHeight || visualRoot == null) return;
+
+        float maxHeight = Mathf.Max(0.0001f, phases[phases.Length - 1].heightCm);
+        float s = Mathf.Lerp(minVisualScale, maxVisualScale, _heightCm / maxHeight);
+        visualRoot.localScale = Vector3.one * s; // escala uniforme en X, Y, Z
+    }
+
+    /// <summary>
+    /// Tiñe los renderers según la salud usando MaterialPropertyBlock
+    /// (no duplica materiales y mantiene el batching).
+    /// </summary>
+    private void UpdateTint(bool force)
+    {
+        if (tintRenderers == null || tintRenderers.Length == 0) return;
+        if (!force && Mathf.Abs(_health - _lastTintedHealth) < 0.5f) return; // evita trabajo inútil
+        _lastTintedHealth = _health;
+
+        Color tint;
+        if (_isDead) tint = deadColor;
+        else if (_health >= 50f) tint = Color.Lerp(weakColor, healthyColor, (_health - 50f) / 50f);
+        else tint = Color.Lerp(deadColor, weakColor, _health / 50f);
+
+        foreach (Renderer r in tintRenderers)
+        {
+            if (r == null) continue;
+            r.GetPropertyBlock(_propBlock);
+            _propBlock.SetColor(BaseColorId, tint); // URP
+            _propBlock.SetColor(ColorId, tint);     // Built-in
+            r.SetPropertyBlock(_propBlock);
+        }
+    }
+
+    // =====================================================================================
+    //  ATAJOS DE PRUEBA (clic derecho sobre el componente en el Inspector, en Play)
+    // =====================================================================================
+    [ContextMenu("Debug/Aplicar fertilizante")] private void DebugFert() => ApplyFertilizer();
+    [ContextMenu("Debug/Aplicar gel")] private void DebugGel() => ApplyGel();
+    [ContextMenu("Debug/Regar")] private void DebugWater() => Water();
+}
