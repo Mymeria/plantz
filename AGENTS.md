@@ -2,7 +2,7 @@
 - Project name: plantz
 - Unity version: Unity 6000.6.0f1
 - Active game object:
-  - Name: economy
+  - Name: tools
   - Tag: Untagged
   - Layer: Default
 <!-- UNITY CODE ASSIST INSTRUCTIONS END -->

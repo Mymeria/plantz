@@ -1,13 +1,19 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 
+// =====================================================================================
+//  TIPOS DE APOYO
+// =====================================================================================
+
+/// <summary>Las 5 fases del ciclo de vida, de retoño a planta grande.</summary>
 public enum PlantPhase
 {
-    Dead = 4,   // Retoño
-    Seedling = 0, // Plántula
-    Young = 1,    // Joven
-    Mature = 2,   // Madura
-    Full = 3      // Grande (desarrollo completo)
+    Sprout = 0,   // Retoño
+    Seedling = 1, // Plántula
+    Young = 2,    // Joven
+    Mature = 3,   // Madura
+    Full = 4      // Grande (desarrollo completo)
 }
 
 /// <summary>Configuración de UNA fase. Se edita en el Inspector del prefab.</summary>
@@ -29,6 +35,10 @@ public class PlantPhaseConfig
     [TextArea(2, 3)] public string description;
 }
 
+/// <summary>
+/// "Foto" inmutable del estado de la planta en un instante.
+/// La UI y otros sistemas leen esto en lugar de tocar los campos internos (encapsulación).
+/// </summary>
 public readonly struct PlantSnapshot
 {
     public readonly PlantPhase Phase;
@@ -51,6 +61,23 @@ public readonly struct PlantSnapshot
     }
 }
 
+// =====================================================================================
+//  COMPONENTE PRINCIPAL (va en la RAÍZ del prefab de la planta 3D)
+// =====================================================================================
+
+/// <summary>
+/// Planta 3D autónoma y reutilizable como prefab. Gestiona:
+///  - Fase actual (5 fases, cada una con su modelo 3D) según el "tiempo de crecimiento".
+///  - Tiempo de vida, altura y salud.
+///  - Efectos de acciones del jugador: fertilizante, gel y riego.
+///  - Un tinte de color según la salud (verde sano -> amarillo -> marrón marchito).
+///
+/// IDEA CLAVE: hay dos relojes.
+///   * Lifetime:   tiempo (simulado) desde que se plantó. Siempre avanza.
+///   * GrowthTime: "tiempo de crecimiento". Avanza MÁS RÁPIDO con fertilizante/gel/buena salud
+///                 y más lento (o se detiene) si la planta está enferma.
+/// Las fases dependen de GrowthTime, por eso las acciones del jugador cambian la evolución.
+/// </summary>
 public class Plant : MonoBehaviour
 {
     // ---------------------------------- CONFIGURACIÓN ----------------------------------
@@ -124,10 +151,7 @@ public class Plant : MonoBehaviour
     private bool _isDead;
     private float _lastTintedHealth = -999f;
 
-    private MaterialPropertyBlock _propBlock; // evita crear materiales nuevos al teñir
     private static readonly int PhaseHash = Animator.StringToHash("Phase");
-    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP / HDRP
-    private static readonly int ColorId = Shader.PropertyToID("_Color");         // Built-in
 
     // ------------------------------------ EVENTOS --------------------------------------
 
@@ -165,7 +189,6 @@ public class Plant : MonoBehaviour
 
     private void Awake()
     {
-        _propBlock = new MaterialPropertyBlock();
         if (visualRoot == null) visualRoot = transform; // respaldo si no se asignó
     }
 
@@ -183,7 +206,7 @@ public class Plant : MonoBehaviour
     {
         phases = new[]
         {
-            new PlantPhaseConfig { phase = PlantPhase.Dead,   displayName = "Marchita",   startsAtGrowthTime = 0f,   heightCm = 2f,  description = "Se murio" },
+            new PlantPhaseConfig { phase = PlantPhase.Sprout,   displayName = "Retoño",   startsAtGrowthTime = 0f,   heightCm = 2f,  description = "Acaba de germinar." },
             new PlantPhaseConfig { phase = PlantPhase.Seedling, displayName = "Plántula", startsAtGrowthTime = 20f,  heightCm = 8f,  description = "Aparecen las primeras hojas." },
             new PlantPhaseConfig { phase = PlantPhase.Young,    displayName = "Joven",    startsAtGrowthTime = 50f,  heightCm = 20f, description = "Crece el tallo y las raíces." },
             new PlantPhaseConfig { phase = PlantPhase.Mature,   displayName = "Madura",   startsAtGrowthTime = 90f,  heightCm = 40f, description = "Follaje denso y fuerte." },
@@ -220,8 +243,7 @@ public class Plant : MonoBehaviour
         _fertilizerTimeLeft = fertilizerDuration; // si ya había, se renueva (no se acumula)
         _fertilizerCount++;
         AddHealth(fertilizerHealthBoost);
-        UpdateTint(true);
-        OnStateChanged?.Invoke(this);
+        NotifyChanged();
         return true;
     }
 
@@ -231,7 +253,7 @@ public class Plant : MonoBehaviour
         if (_isDead) return false;
         _gelTimeLeft = gelDuration;
         _gelCount++;
-        OnStateChanged?.Invoke(this);
+        NotifyChanged();
         return true;
     }
 
@@ -240,8 +262,7 @@ public class Plant : MonoBehaviour
     {
         if (_isDead) return false;
         AddHealth(waterHealthRestore);
-        UpdateTint(true);
-        OnStateChanged?.Invoke(this);
+        NotifyChanged();
         return true;
     }
 
@@ -264,14 +285,11 @@ public class Plant : MonoBehaviour
         _fertilizerTimeLeft = 0f; _gelTimeLeft = 0f;
         _fertilizerCount = 0; _gelCount = 0;
         _isDead = false; _phaseIndex = -1;
-        if (deadModel != null) deadModel.SetActive(false); // al reiniciar, vuelve a vivir
 
-        if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
         if (visualRoot == null) visualRoot = transform;
 
         UpdatePhaseAndHeight();
-        UpdateTint(true);
-        OnStateChanged?.Invoke(this);
+        NotifyChanged();
     }
 
     // =====================================================================================
@@ -296,7 +314,7 @@ public class Plant : MonoBehaviour
         if (_health <= 0f)
         {
             _isDead = true;
-            ShowDeadModel(); // cambia al modelo de planta muerta
+            if (deadModel != null) ShowModel(deadModel); // sin modelo de muerta se conserva el último, teñido de marrón
             UpdateTint(true);
             OnDied?.Invoke(this);
             OnStateChanged?.Invoke(this);
@@ -319,6 +337,13 @@ public class Plant : MonoBehaviour
     }
 
     private void AddHealth(float amount) => _health = Mathf.Clamp(_health + amount, 0f, 100f);
+
+    /// <summary>Tras un cambio de estado: refresca el tinte por salud y avisa a la UI.</summary>
+    private void NotifyChanged()
+    {
+        UpdateTint(true);
+        OnStateChanged?.Invoke(this);
+    }
 
     /// <summary>Recalcula fase, altura y apariencia según _growthTime.</summary>
     private void UpdatePhaseAndHeight()
@@ -348,32 +373,20 @@ public class Plant : MonoBehaviour
         if (newIndex != _phaseIndex)
         {
             _phaseIndex = newIndex;
-            ShowPhaseModel(newIndex);
+            ShowModel(current.model);
             if (animator != null) animator.SetInteger(PhaseHash, (int)current.phase);
             OnPhaseChanged?.Invoke(this, current);
             OnStateChanged?.Invoke(this);
         }
     }
 
-    /// <summary>Activa solo el modelo 3D de la fase actual y oculta los demás.</summary>
-    private void ShowPhaseModel(int activeIndex)
+    /// <summary>Muestra UN modelo (de fase o de muerta) y oculta todos los demás.</summary>
+    private void ShowModel(GameObject active)
     {
         for (int i = 0; i < phases.Length; i++)
-        {
-            if (phases[i].model != null)
-                phases[i].model.SetActive(i == activeIndex);
-        }
-    }
+            if (phases[i].model != null) phases[i].model.SetActive(phases[i].model == active);
 
-    /// <summary>Oculta los modelos de las fases y muestra el modelo de planta muerta.</summary>
-    private void ShowDeadModel()
-    {
-        if (deadModel == null) return; // sin modelo de muerta: se queda el último, teñido de marrón
-
-        for (int i = 0; i < phases.Length; i++)
-            if (phases[i].model != null) phases[i].model.SetActive(false);
-
-        deadModel.SetActive(true);
+        if (deadModel != null) deadModel.SetActive(deadModel == active);
     }
 
     /// <summary>La escala sigue a la altura real, así que crece de forma continua.</summary>
@@ -401,14 +414,7 @@ public class Plant : MonoBehaviour
         else if (_health >= 50f) tint = Color.Lerp(weakColor, healthyColor, (_health - 50f) / 50f);
         else tint = Color.Lerp(deadColor, weakColor, _health / 50f);
 
-        foreach (Renderer r in tintRenderers)
-        {
-            if (r == null) continue;
-            r.GetPropertyBlock(_propBlock);
-            _propBlock.SetColor(BaseColorId, tint); // URP
-            _propBlock.SetColor(ColorId, tint);     // Built-in
-            r.SetPropertyBlock(_propBlock);
-        }
+        RendererTint.Apply(tintRenderers, tint);
     }
 
     // =====================================================================================

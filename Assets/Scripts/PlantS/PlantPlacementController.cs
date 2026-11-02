@@ -1,29 +1,25 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// Controla el proceso de sembrar:
-///  1) BeginPlacement(prefab): crea la plántula "fantasma" que sigue al mouse (crecimiento en pausa).
+///  1) BeginPlacement(prefab, precio): aparece la plántula "fantasma" que sigue al mouse (sin crecer).
 ///  2) Se tiñe de VERDE si el punto es válido (dentro del huerto y con espacio) o ROJO si no.
-///  3) Clic izquierdo en un punto válido -> la planta queda sembrada y EMPIEZA a crecer.
-///  4) Clic derecho o Escape -> cancela y se destruye la plántula.
-///
-/// Usa el nuevo Input System leyendo teclado y mouse directamente.
+///  3) Clic izquierdo en un punto válido -> se COBRA, queda sembrada y EMPIEZA a crecer.
+///  4) Clic derecho o Escape -> cancela (no se cobra nada).
 /// </summary>
-public class PlantPlacementController : MonoBehaviour
+public class PlantPlacementController : MonoBehaviour, IHandHolder
 {
     [Header("Referencias")]
     [SerializeField] private Camera worldCamera;
     [Tooltip("Huertos donde se puede sembrar. Si lo dejas vacío, se buscan todos los GardenZone de la escena.")]
     [SerializeField] private GardenZone[] gardens;
-    [Tooltip("Opcional: objeto padre donde quedarán organizadas las plantas sembradas en la jerarquía.")]
+    [Tooltip("Opcional: objeto de la ESCENA (no un prefab) donde quedarán ordenadas las plantas sembradas.")]
     [SerializeField] private Transform plantsParent;
 
     [Header("Suelo")]
-    [Tooltip("Altura Y del suelo donde se siembra. El mouse se proyecta sobre un plano a esta altura.")]
+    [Tooltip("Altura Y del suelo donde se siembra. También la usan las herramientas.")]
     [SerializeField] private float groundHeight = 0f;
 
     [Header("Crecimiento")]
@@ -31,7 +27,7 @@ public class PlantPlacementController : MonoBehaviour
     [SerializeField, Min(0f)] private float growthSpeed = 1f;
 
     [Header("Opciones")]
-    [Tooltip("Si está activo, tras sembrar aparece otra plántula del mismo tipo para sembrar varias seguidas.")]
+    [Tooltip("Tras sembrar, aparece otra plántula del mismo tipo para sembrar varias seguidas.")]
     [SerializeField] private bool continuousPlacement = false;
 
     [Header("Colores de la previsualización")]
@@ -39,91 +35,56 @@ public class PlantPlacementController : MonoBehaviour
     [SerializeField] private Color invalidColor = new Color(1f, 0.35f, 0.35f);
 
     // ---------- Estado ----------
-    private Plant _held;                    // plántula que el jugador sostiene
-    private GameObject _currentPrefab;      // prefab de la plántula sostenida (para siembra continua)
-    private Collider[] _heldColliders;
-    private Renderer[] _heldRenderers;
-    private MaterialPropertyBlock _block;
-    private int _tintState = -1;            // -1 sin tinte, 0 inválido, 1 válido
-    private int _lastPlacedFrame = -1;
-    private int _currentCost;               // precio de la plántula que se sostiene (se cobra al sembrar)
+    private HeldItem _held;                 // lo que el jugador sostiene
+    private Plant _heldPlant;               // el componente Plant de lo sostenido
+    private GameObject _currentPrefab;      // para la siembra continua
+    private int _currentCost;               // precio de la plántula sostenida (se cobra al sembrar)
     private readonly List<Plant> _plantedPlants = new List<Plant>();
 
-    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP / HDRP
-    private static readonly int ColorId = Shader.PropertyToID("_Color");         // Built-in
-
-    // ---------- API pública ----------
-
-    /// <summary>¿El jugador está sosteniendo una plántula ahora mismo?</summary>
-    public bool IsPlacing => _held != null;
-
-    /// <summary>Altura Y del suelo (la usan otros sistemas, como las herramientas, para apuntar al suelo).</summary>
+    /// <summary>Altura Y del suelo.</summary>
     public float GroundHeight => groundHeight;
 
-    /// <summary>¿Se sembró una planta en este mismo frame? (evita que el clic también la seleccione).</summary>
-    public bool PlacedThisFrame => _lastPlacedFrame == Time.frameCount;
-
-    /// <summary>Se dispara cuando una planta queda sembrada (útil para sonidos, puntaje, etc.).</summary>
+    /// <summary>Se dispara cuando una planta queda sembrada (sonidos, puntaje...).</summary>
     public event Action<Plant> OnPlanted;
 
     private void Awake()
     {
         if (worldCamera == null) worldCamera = Camera.main;
-        _block = new MaterialPropertyBlock();
 
-        // Si no se asignaron huertos a mano, los buscamos en la escena.
         if (gardens == null || gardens.Length == 0)
             gardens = FindObjectsByType<GardenZone>(FindObjectsSortMode.None);
     }
 
     private void OnDisable()
     {
-        if (_held != null) CancelPlacement();
+        CancelPlacement();
     }
 
+    // ---------- API pública ----------
+
     /// <summary>
-    /// Empieza a sostener una plántula del prefab indicado (lo llama el botón de spawn).
-    /// Si ya había una en la mano, se reemplaza.
+    /// Empieza a sostener una plántula (lo llama el botón de spawn). Si no alcanza el dinero, avisa y no hace nada.
+    /// El cobro real se hace al sembrar, así cancelar no cuesta nada.
     /// </summary>
     public void BeginPlacement(GameObject plantPrefab, int cost = 0)
     {
-        if (plantPrefab == null)
+        if (plantPrefab == null || plantPrefab.GetComponent<Plant>() == null)
         {
-            Debug.LogWarning("[PlantPlacementController] El prefab es nulo.", this);
-            return;
-        }
-        if (plantPrefab.GetComponent<Plant>() == null)
-        {
-            Debug.LogWarning($"[PlantPlacementController] '{plantPrefab.name}' no tiene el componente Plant.", this);
+            Debug.LogWarning("[PlantPlacementController] El prefab es nulo o no tiene el componente Plant.", this);
             return;
         }
 
-        // Si hay economía, comprobamos que alcance ANTES de dar la plántula (el cobro real es al sembrar).
-        GameEconomy economy = GameEconomy.Instance;
-        if (economy != null && cost > 0 && !economy.CanAfford(cost))
-        {
-            economy.TrySpend(cost, "esta plántula"); // no alcanza: solo dispara el mensaje de aviso
-            return;
-        }
+        if (!GameEconomy.CanAffordOrWarn(cost, "esta plántula")) return;
 
-        if (_held != null) CancelPlacement(); // reemplazamos la que sostenía
+        DiscardHeld();               // si ya sostenía otra, se reemplaza
+        PlayerHand.Take(this);       // y se suelta cualquier herramienta que hubiera en la mano
 
         _currentPrefab = plantPrefab;
         _currentCost = cost;
 
-        // Creamos la plántula fantasma.
-        GameObject instance = Instantiate(plantPrefab, GetStartPosition(), plantPrefab.transform.rotation);
-        _held = instance.GetComponent<Plant>();
-
-        // Mientras se sostiene NO crece: velocidad 0.
-        _held.SetTimeScale(0f);
-
-        // Sin colliders: así no estorba a los raycasts (ni se puede "seleccionar" a sí misma).
-        _heldColliders = instance.GetComponentsInChildren<Collider>();
-        foreach (Collider c in _heldColliders) c.enabled = false;
-
-        _heldRenderers = instance.GetComponentsInChildren<Renderer>();
-        _tintState = -1;
+        _held = new HeldItem(plantPrefab, GetStartPosition(), plantPrefab.transform.rotation, validColor, invalidColor);
+        _heldPlant = _held.Instance.GetComponent<Plant>();
+        _heldPlant.SetTimeScale(0f); // mientras se sostiene NO crece
 
         SetGardensHighlight(true);
     }
@@ -131,9 +92,12 @@ public class PlantPlacementController : MonoBehaviour
     /// <summary>Cancela la siembra y destruye la plántula sostenida.</summary>
     public void CancelPlacement()
     {
-        if (_held != null) Destroy(_held.gameObject);
-        ClearHeld();
+        DiscardHeld();
+        PlayerHand.Drop(this);
     }
+
+    /// <summary>IHandHolder: otro sistema tomó la mano.</summary>
+    public void ReleaseHand() => CancelPlacement();
 
     /// <summary>Cambia la velocidad de crecimiento de TODAS las plantas sembradas (y de las futuras).</summary>
     public void SetGrowthSpeed(float speed)
@@ -149,43 +113,30 @@ public class PlantPlacementController : MonoBehaviour
     {
         if (_held == null) return;
 
-        Mouse mouse = Mouse.current;
-        Keyboard keyboard = Keyboard.current;
-        if (mouse == null) return;
+        if (GameInput.CancelPressed) { CancelPlacement(); return; }
 
-        // Cancelar con clic derecho o Escape.
-        bool cancel = mouse.rightButton.wasPressedThisFrame ||
-                      (keyboard != null && keyboard.escapeKey.wasPressedThisFrame);
-        if (cancel) { CancelPlacement(); return; }
-
-        // 1) ¿Dónde apunta el mouse en el suelo?
-        bool hasPoint = TryGetGroundPoint(mouse.position.ReadValue(), out Vector3 point);
-
-        // 2) ¿Es un punto válido para sembrar?
+        // 1) ¿Dónde apunta el mouse en el suelo y es un punto válido?
         GardenZone zone = null;
-        Vector3 target = point;
+        Vector3 target = Vector3.zero;
         bool valid = false;
 
-        if (hasPoint)
+        if (GameInput.TryGetGroundPoint(worldCamera, groundHeight, out Vector3 point))
         {
             zone = FindZoneAt(point);
+            target = point;
             if (zone != null)
             {
-                target = zone.Snap(point);                              // ajustamos a la cuadrícula
+                target = zone.Snap(point);                                // ajustamos a la cuadrícula
                 valid = zone.Contains(target) && zone.HasRoomFor(target); // y validamos ya ajustada
             }
-            _held.transform.position = target; // la plántula sigue al mouse
+            _held.Instance.transform.position = target; // la plántula sigue al mouse
         }
 
-        // Si el mouse está sobre la UI no se puede sembrar.
-        bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        valid &= !overUI;
+        valid &= !GameInput.IsPointerOverUI; // no se siembra a través de la UI
+        _held.SetValid(valid);
 
-        SetPreviewTint(valid);
-
-        // 3) Clic izquierdo en punto válido -> sembrar.
-        if (valid && mouse.leftButton.wasPressedThisFrame)
-            PlaceHeldPlant(zone, target);
+        // 2) Clic izquierdo en punto válido -> sembrar.
+        if (valid && GameInput.ClickPressed) PlaceHeldPlant(zone, target);
     }
 
     // ---------- Lógica interna ----------
@@ -193,70 +144,52 @@ public class PlantPlacementController : MonoBehaviour
     /// <summary>Convierte la plántula sostenida en una planta sembrada que empieza a crecer.</summary>
     private void PlaceHeldPlant(GardenZone zone, Vector3 position)
     {
-        // COBRO: se paga al sembrar. Si no alcanza, la plántula sigue en la mano y se avisa al jugador.
-        int costToRepeat = _currentCost;
-        GameEconomy economy = GameEconomy.Instance;
-        if (economy != null && costToRepeat > 0 && !economy.TrySpend(costToRepeat, "esta plántula"))
-            return;
+        // COBRO: si no alcanza, la plántula sigue en la mano y se avisa al jugador.
+        if (!GameEconomy.Pay(_currentCost, "esta plántula")) return;
 
-        Plant planted = _held;
-        GameObject prefabToRepeat = _currentPrefab;
+        Plant planted = _heldPlant;
+        GameObject prefab = _currentPrefab;
+        int cost = _currentCost;
 
-        // Quitamos el tinte de previsualización y reactivamos los colliders (ya se puede seleccionar).
-        foreach (Renderer r in _heldRenderers) if (r != null) r.SetPropertyBlock(null);
-        foreach (Collider c in _heldColliders) if (c != null) c.enabled = true;
-
+        _held.Release(); // quita el tinte y reactiva los colliders: ya se puede seleccionar
         planted.transform.position = position;
-        // Solo se puede usar como padre un objeto que esté en la ESCENA (no un prefab del Project).
+
+        // Solo se puede usar como padre un objeto de la ESCENA (no un prefab del Project).
         if (plantsParent != null)
         {
-            if (plantsParent.gameObject.scene.IsValid())
-                planted.transform.SetParent(plantsParent, true);
-            else
-                Debug.LogWarning("[PlantPlacementController] 'Plants Parent' es un prefab del Project. " +
-                                 "Asigna un objeto de la jerarquía de la escena o déjalo vacío.", this);
+            if (plantsParent.gameObject.scene.IsValid()) planted.transform.SetParent(plantsParent, true);
+            else Debug.LogWarning("[PlantPlacementController] 'Plants Parent' es un prefab del Project. " +
+                                  "Asigna un objeto de la jerarquía o déjalo vacío.", this);
         }
 
         zone.Register(planted);
 
-        // Reiniciamos para que sea un retoño con "tiempo de vida" = 0 desde ESTE momento,
-        // y le damos velocidad de crecimiento: aquí empieza el proceso.
+        // Se reinicia para que sea un retoño con "tiempo de vida" = 0 desde ESTE momento, y empieza a crecer.
         planted.ResetPlant();
         planted.SetTimeScale(growthSpeed);
         _plantedPlants.Add(planted);
 
-        _lastPlacedFrame = Time.frameCount;
+        PlayerHand.MarkAction();
         ClearHeld();
+        PlayerHand.Drop(this);
         OnPlanted?.Invoke(planted);
 
-        // Siembra continua: aparece otra plántula del mismo tipo.
-        if (continuousPlacement) BeginPlacement(prefabToRepeat, costToRepeat);
+        if (continuousPlacement) BeginPlacement(prefab, cost); // otra plántula del mismo tipo
     }
 
-    /// <summary>Limpia el estado de "plántula en mano" y apaga el resaltado de los huertos.</summary>
+    /// <summary>Destruye lo sostenido (si hay algo) y limpia el estado.</summary>
+    private void DiscardHeld()
+    {
+        if (_held != null) _held.Destroy();
+        ClearHeld();
+    }
+
     private void ClearHeld()
     {
         _held = null;
-        _heldColliders = null;
-        _heldRenderers = null;
+        _heldPlant = null;
         _currentCost = 0;
-        _tintState = -1;
         SetGardensHighlight(false);
-    }
-
-    /// <summary>Proyecta el mouse sobre un plano horizontal a la altura del suelo.</summary>
-    private bool TryGetGroundPoint(Vector2 screenPosition, out Vector3 point)
-    {
-        Ray ray = worldCamera.ScreenPointToRay(screenPosition);
-        Plane ground = new Plane(Vector3.up, new Vector3(0f, groundHeight, 0f));
-
-        if (ground.Raycast(ray, out float distance))
-        {
-            point = ray.GetPoint(distance);
-            return true;
-        }
-        point = Vector3.zero;
-        return false;
     }
 
     /// <summary>Devuelve el huerto que contiene el punto, o null si está fuera de todos.</summary>
@@ -267,31 +200,12 @@ public class PlantPlacementController : MonoBehaviour
         return null;
     }
 
-    /// <summary>Posición inicial del fantasma: centro de la pantalla proyectado en el suelo.</summary>
+    /// <summary>Posición inicial de la plántula: bajo el mouse, sobre el suelo.</summary>
     private Vector3 GetStartPosition()
     {
-        Vector2 screen = Mouse.current != null
-            ? Mouse.current.position.ReadValue()
-            : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-        return TryGetGroundPoint(screen, out Vector3 p) ? p : new Vector3(0f, groundHeight, 0f);
-    }
-
-    /// <summary>Tiñe la previsualización de verde (válido) o rojo (inválido). Solo cambia si hace falta.</summary>
-    private void SetPreviewTint(bool valid)
-    {
-        int state = valid ? 1 : 0;
-        if (state == _tintState) return;
-        _tintState = state;
-
-        Color tint = valid ? validColor : invalidColor;
-        foreach (Renderer r in _heldRenderers)
-        {
-            if (r == null) continue;
-            r.GetPropertyBlock(_block);
-            _block.SetColor(BaseColorId, tint);
-            _block.SetColor(ColorId, tint);
-            r.SetPropertyBlock(_block);
-        }
+        return GameInput.TryGetGroundPoint(worldCamera, groundHeight, out Vector3 p)
+            ? p
+            : new Vector3(0f, groundHeight, 0f);
     }
 
     private void SetGardensHighlight(bool visible)

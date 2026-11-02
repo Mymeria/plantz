@@ -2,14 +2,14 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// Muestra el dinero del jugador en pantalla y, opcionalmente, mensajes cortos
-/// ("No tienes suficiente dinero...") que desaparecen solos.
-/// Se actualiza por EVENTOS (solo cuando cambia el dinero), no cada frame.
+/// Muestra el dinero del jugador y, opcionalmente, un cartel con avisos cortos
+/// ("No tienes suficiente dinero...") que desaparece solo.
+/// Se actualiza por EVENTOS (solo cuando cambia algo), no cada frame.
 /// </summary>
 public class MoneyDisplay : MonoBehaviour
 {
     [SerializeField] private TMP_Text moneyText;
-    [Tooltip("Opcional: texto para avisos temporales.")]
+    [Tooltip("Texto del cartel de avisos. Debe estar FUERA de paneles que se desvanezcan solos.")]
     [SerializeField] private TMP_Text messageText;
     [SerializeField, Min(0.5f)] private float messageSeconds = 2.5f;
 
@@ -25,37 +25,43 @@ public class MoneyDisplay : MonoBehaviour
             return;
         }
 
-        _economy.OnMoneyChanged += HandleMoneyChanged;
-        _economy.OnMessage += HandleMessage;
+        _economy.OnMoneyChanged += ShowMoney;
+        _economy.OnMessage += ShowMessage;
 
-        HandleMoneyChanged(_economy.Money); // mostramos el valor inicial
+        ShowMoney(_economy.Money);
         if (messageText != null) messageText.text = "";
     }
 
     private void OnDestroy()
     {
-        // Siempre desuscribirse de eventos.
         if (_economy == null) return;
-        _economy.OnMoneyChanged -= HandleMoneyChanged;
-        _economy.OnMessage -= HandleMessage;
+        _economy.OnMoneyChanged -= ShowMoney;
+        _economy.OnMessage -= ShowMessage;
     }
 
     private void Update()
     {
-        // Cuenta atrás del aviso (tiempo sin escala: funciona aunque el juego esté en pausa).
+        // Cuenta atrás del cartel (tiempo sin escala: funciona aunque el juego esté en pausa).
         if (_messageTimer <= 0f) return;
         _messageTimer -= Time.unscaledDeltaTime;
         if (_messageTimer <= 0f && messageText != null) messageText.text = "";
     }
 
-    private void HandleMoneyChanged(int money)
+    private void ShowMoney(int money)
     {
-        if (moneyText != null) moneyText.text = _economy.FormatMoney(money);
+        if (moneyText != null) moneyText.text = GameEconomy.FormatMoney(money);
     }
 
-    private void HandleMessage(string text)
+    private void ShowMessage(string text)
     {
-        if (messageText == null) return;
+        if (messageText == null)
+        {
+            // Aviso útil: antes el cartel fallaba en silencio cuando este campo estaba vacío.
+            Debug.LogWarning($"[MoneyDisplay] 'Message Text' no está asignado, no se puede mostrar: \"{text}\"", this);
+            return;
+        }
+
+        messageText.gameObject.SetActive(true); // por si estaba desactivado en la jerarquía
         messageText.text = text;
         _messageTimer = messageSeconds;
     }

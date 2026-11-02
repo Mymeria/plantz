@@ -2101,12 +2101,6 @@ MonoBehaviour:
     heightCm: 40
     model: {fileID: 499314331606295872}
     description: Follaje denso y fuerte.
-  - phase: 4
-    displayName: Muerta
-    startsAtGrowthTime: 140
-    heightCm: 60
-    model: {fileID: 571538471770367878}
-    description: Se murio
   timeScale: 1
   startHealth: 80
   baseHealthDecayPerSecond: 0.6
@@ -2153,13 +2147,7 @@ MonoBehaviour:
   healthText: {fileID: 0}
   healthBar: {fileID: 6694270049618640661}
   growthBar: {fileID: 0}
-  fertilizerButton: {fileID: 0}
-  gelButton: {fileID: 0}
-  waterButton: {fileID: 0}
   closeButton: {fileID: 3725419374687374441}
-  fertilizerPriceText: {fileID: 0}
-  gelPriceText: {fileID: 0}
-  waterPriceText: {fileID: 0}
 --- !u!4 &5747386784955865993 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 493fc4531e7603749a1f5619f01543d7, type: 3}
