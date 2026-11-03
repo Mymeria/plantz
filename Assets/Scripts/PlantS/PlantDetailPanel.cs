@@ -117,7 +117,7 @@ public class PlantDetailPanel : MonoBehaviour
         Set(titleText, _plant.PlantName);
         Set(phaseText, s.IsDead
             ? "<b>Fase:</b> <color=#9E9E9E>Muerta</color>"
-            : $"<b>Fase:</b> {s.PhaseName} ({(int)s.Phase + 1}/5)");
+            : $"<b>Fase:</b> {s.PhaseName} ({(int)s.Phase + 1})");
         Set(descriptionText, _plant.PhaseDescription);
         Set(lifetimeText, $"<b>Tiempo de vida:</b> {PlantInfoFormat.FormatTime(s.LifetimeSeconds)}");
         Set(heightText, $"<b>Altura:</b> {s.HeightCm:0.0} cm");

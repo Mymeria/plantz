@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 5329797591547236717}
   - component: {fileID: 263046059987678335}
   - component: {fileID: 383894583417310056}
+  - component: {fileID: -2447700349571468228}
   m_Layer: 0
   m_Name: fertilizante
   m_TagString: Untagged
@@ -145,7 +146,7 @@ MonoBehaviour:
   maxDistance: 200
   plantMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 64
   fallbackGroundHeight: 0
   tools:
   - type: 1
@@ -159,3 +160,17 @@ MonoBehaviour:
   keepToolActive: 1
   validColor: {r: 0.45, g: 1, b: 0.45, a: 1}
   invalidColor: {r: 1, g: 0.35, b: 0.35, a: 1}
+--- !u!114 &-2447700349571468228
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4355618703518138867}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 053ff7e844dba494db2a3a75cab8740b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ToolItemModel
+  particles: []
+  effectDuration: 1.5

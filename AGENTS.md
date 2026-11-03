@@ -2,7 +2,7 @@
 - Project name: plantz
 - Unity version: Unity 6000.6.0f1
 - Active game object:
-  - Name: tools
+  - Name: lechuga
   - Tag: Untagged
-  - Layer: Default
+  - Layer: plantas
 <!-- UNITY CODE ASSIST INSTRUCTIONS END -->
