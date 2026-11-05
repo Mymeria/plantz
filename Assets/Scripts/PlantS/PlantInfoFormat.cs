@@ -18,4 +18,13 @@ public static class PlantInfoFormat
         if (health >= 40f) return "<color=#FFC107>Débil</color>";
         return "<color=#F44336>Crítica</color>";
     }
+
+    /// <summary>Etiqueta de estrés con color (más estrés = peor).</summary>
+    public static string StressLabel(float stress)
+    {
+        if (stress < 25f) return "<color=#4CAF50>Tranquila</color>";
+        if (stress < 50f) return "<color=#FFC107>Algo estresada</color>";
+        if (stress < 75f) return "<color=#FF9800>Estresada</color>";
+        return "<color=#F44336>Muy estresada</color>";
+    }
 }

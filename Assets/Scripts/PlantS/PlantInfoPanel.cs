@@ -28,6 +28,7 @@ public class PlantInfoPanel : MonoBehaviour
             $"<b>Altura:</b> {s.HeightCm:0.0} cm\n" +
             $"<b>Fertilizante:</b> {(s.FertilizerActive ? "Activo" : "No")} (aplicado {s.FertilizerCount} veces)\n" +
             $"<b>Gel:</b> {(s.GelActive ? "Activo" : "No")} (aplicado {s.GelCount} veces)\n" +
-            $"<b>Salud:</b> {s.Health:0}%  {PlantInfoFormat.HealthLabel(s.Health, s.IsDead)}";
+            $"<b>Salud:</b> {s.Health:0}%  {PlantInfoFormat.HealthLabel(s.Health, s.IsDead)}\n" +
+            $"<b>Estrés:</b> {s.Stress:0}%  {PlantInfoFormat.StressLabel(s.Stress)}";
     }
 }

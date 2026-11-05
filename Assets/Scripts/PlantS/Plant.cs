@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 // =====================================================================================
 //  TIPOS DE APOYO
@@ -50,14 +49,15 @@ public readonly struct PlantSnapshot
     public readonly bool GelActive;          // ¿gel haciendo efecto ahora?
     public readonly int GelCount;            // veces que se aplicó gel en total
     public readonly float Health;            // 0-100
+    public readonly float Stress;            // 0-100 (más alto = peor)
     public readonly bool IsDead;
 
     public PlantSnapshot(PlantPhase phase, string phaseName, float lifetime, float height,
-        bool fertActive, int fertCount, bool gelActive, int gelCount, float health, bool dead)
+        bool fertActive, int fertCount, bool gelActive, int gelCount, float health, float stress, bool dead)
     {
         Phase = phase; PhaseName = phaseName; LifetimeSeconds = lifetime; HeightCm = height;
         FertilizerActive = fertActive; FertilizerCount = fertCount;
-        GelActive = gelActive; GelCount = gelCount; Health = health; IsDead = dead;
+        GelActive = gelActive; GelCount = gelCount; Health = health; Stress = stress; IsDead = dead;
     }
 }
 
@@ -114,6 +114,24 @@ public class Plant : MonoBehaviour
     [Tooltip("Reducción de la pérdida de salud mientras dura. 0.7 = pierde 70% menos.")]
     [SerializeField, Range(0f, 1f)] private float gelDecayReduction = 0.7f;
 
+    [Header("Estrés")]
+    [Tooltip("Estrés con el que nace la planta (0-100).")]
+    [SerializeField, Range(0f, 100f)] private float startStress = 10f;
+    [Tooltip("Puntos de estrés que sube por segundo de forma natural (sol, suelo seco...).")]
+    [SerializeField, Min(0f)] private float baseStressGainPerSecond = 0.5f;
+    [Tooltip("Cuánto se reduce la subida de estrés mientras el gel está activo. 0.7 = 70% menos (el gel retiene agua).")]
+    [SerializeField, Range(0f, 1f)] private float gelStressReduction = 0.7f;
+    [Tooltip("Cuánto se reduce la subida de estrés mientras el fertilizante está activo.")]
+    [SerializeField, Range(0f, 1f)] private float fertilizerStressReduction = 0.3f;
+    [Tooltip("Estrés que se quita al regar.")]
+    [SerializeField, Min(0f)] private float waterStressRelief = 30f;
+    [Tooltip("Estrés que se quita al aplicar fertilizante.")]
+    [SerializeField, Min(0f)] private float fertilizerStressRelief = 10f;
+
+    [Header("Valor de venta")]
+    [Tooltip("Aquí se ajusta el VALOR BASE de este cultivo, la fase mínima de venta y cómo afecta el estrés.")]
+    [SerializeField] private PlantSellSettings sell = new PlantSellSettings();
+
     [Header("Visual 3D")]
     [Tooltip("Objeto hijo que se escala al crecer. Ponle aquí el collider. Si está vacío se usa la raíz.")]
     [SerializeField] private Transform visualRoot;
@@ -142,6 +160,7 @@ public class Plant : MonoBehaviour
     private float _lifetime;
     private float _growthTime;
     private float _health;
+    private float _stress;
     private float _fertilizerTimeLeft;
     private float _gelTimeLeft;
     private int _fertilizerCount;
@@ -178,6 +197,17 @@ public class Plant : MonoBehaviour
 
     /// <summary>Segundos restantes de efecto del gel (0 si no está activo).</summary>
     public float GelTimeLeft => _gelTimeLeft;
+
+    /// <summary>Ajustes de venta (valor base, fase mínima, curva de estrés).</summary>
+    public PlantSellSettings SellSettings => sell;
+
+    /// <summary>Nombre configurado de una fase (ej. "Grande").</summary>
+    public string GetPhaseName(PlantPhase phase)
+    {
+        foreach (PlantPhaseConfig cfg in phases)
+            if (cfg.phase == phase) return cfg.displayName;
+        return phase.ToString();
+    }
 
     /// <summary>Progreso global 0-1 desde retoño hasta planta grande.</summary>
     public float GrowthProgress =>
@@ -224,7 +254,8 @@ public class Plant : MonoBehaviour
 
         _lifetime += dt;                              // 1) el tiempo de vida siempre avanza
         TickEffects(dt);                              // 2) consumimos duración de fertilizante/gel
-        TickHealth(dt);                               // 3) la salud se degrada de forma natural
+        TickHealth(dt);
+        TickStress(dt);                               // 3) la salud se degrada de forma natural
         if (_isDead) return;                          //    (pudo morir en el paso anterior)
         _growthTime += dt * GetGrowthMultiplier();    // 4) crecimiento afectado por las acciones
 
@@ -243,6 +274,7 @@ public class Plant : MonoBehaviour
         _fertilizerTimeLeft = fertilizerDuration; // si ya había, se renueva (no se acumula)
         _fertilizerCount++;
         AddHealth(fertilizerHealthBoost);
+        AddStress(-fertilizerStressRelief);
         NotifyChanged();
         return true;
     }
@@ -262,6 +294,7 @@ public class Plant : MonoBehaviour
     {
         if (_isDead) return false;
         AddHealth(waterHealthRestore);
+        AddStress(-waterStressRelief); // regar alivia el estrés
         NotifyChanged();
         return true;
     }
@@ -275,13 +308,13 @@ public class Plant : MonoBehaviour
         PlantPhaseConfig cfg = phases[Mathf.Max(0, _phaseIndex)];
         return new PlantSnapshot(cfg.phase, cfg.displayName, _lifetime, _heightCm,
             _fertilizerTimeLeft > 0f, _fertilizerCount, _gelTimeLeft > 0f, _gelCount,
-            _health, _isDead);
+            _health, _stress, _isDead);
     }
 
     /// <summary>Deja la planta como recién plantada (retoño).</summary>
     public void ResetPlant()
     {
-        _lifetime = 0f; _growthTime = 0f; _health = startHealth;
+        _lifetime = 0f; _growthTime = 0f; _health = startHealth; _stress = startStress;
         _fertilizerTimeLeft = 0f; _gelTimeLeft = 0f;
         _fertilizerCount = 0; _gelCount = 0;
         _isDead = false; _phaseIndex = -1;
@@ -337,6 +370,20 @@ public class Plant : MonoBehaviour
     }
 
     private void AddHealth(float amount) => _health = Mathf.Clamp(_health + amount, 0f, 100f);
+
+    private void AddStress(float amount) => _stress = Mathf.Clamp(_stress + amount, 0f, 100f);
+
+    /// <summary>
+    /// El estrés sube solo con el tiempo, pero MÁS LENTO mientras hay gel (retiene agua)
+    /// o fertilizante activos. Un estrés alto baja el valor de venta de la planta.
+    /// </summary>
+    private void TickStress(float dt)
+    {
+        float gain = baseStressGainPerSecond;
+        if (_gelTimeLeft > 0f) gain *= (1f - gelStressReduction);
+        if (_fertilizerTimeLeft > 0f) gain *= (1f - fertilizerStressReduction);
+        AddStress(gain * dt);
+    }
 
     /// <summary>Tras un cambio de estado: refresca el tinte por salud y avisa a la UI.</summary>
     private void NotifyChanged()

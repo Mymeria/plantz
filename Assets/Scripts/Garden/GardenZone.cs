@@ -47,6 +47,24 @@ public class GardenZone : MonoBehaviour
         SetHighlight(false); // el resaltado solo aparece al sostener una plántula
     }
 
+    // ---------- Registro de huertos y plantas (lo usa la tienda para saber qué se puede vender) ----------
+
+    /// <summary>Todos los huertos activos de la escena.</summary>
+    public static readonly List<GardenZone> All = new List<GardenZone>();
+
+    private void OnEnable() => All.Add(this);
+    private void OnDisable() => All.Remove(this);
+
+    /// <summary>Plantas sembradas en este huerto (se limpian las que ya fueron destruidas).</summary>
+    public IReadOnlyList<Plant> Plants
+    {
+        get
+        {
+            _plants.RemoveAll(p => p == null);
+            return _plants;
+        }
+    }
+
     // ---------- Consultas ----------
 
     /// <summary>

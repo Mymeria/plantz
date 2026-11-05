@@ -1,12 +1,19 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Qué clics venden una planta que ya está lista para vender.</summary>
+public enum SellClick
+{
+    Off = 0,              // los clics nunca venden; solo abren el panel de información
+    PlantOrIndicator = 1, // clic en la planta O en su indicador: se vende automáticamente
+    IndicatorOnly = 2     // solo el clic en el INDICADOR vende; el clic en la planta abre su panel
+}
+
 /// <summary>
-/// Detecta el clic del jugador sobre una planta y abre el panel de información PROPIO de esa planta
-/// (un PlantDetailPanel dentro del prefab, en un Canvas World Space).
-///  - Clic en planta: abre su panel (y cierra los otros, salvo que se permita abrir varios).
-///  - Clic otra vez:  lo cierra (opcional).
-///  - Clic en el vacío o Escape: cierra los paneles abiertos.
+/// Detecta el clic del jugador sobre una planta y:
+///  - Si está LISTA PARA VENDER (y el modo lo permite): la vende automáticamente.
+///  - Si no: abre el panel de información PROPIO de esa planta (un PlantDetailPanel dentro del prefab).
+/// Clic en el vacío o Escape cierran los paneles abiertos.
 /// No reacciona mientras el jugador sostiene algo (plántula o herramienta): eso lo sabe por PlayerHand.
 /// </summary>
 public class PlantSelector : MonoBehaviour
@@ -16,10 +23,14 @@ public class PlantSelector : MonoBehaviour
 
     [Header("Raycast")]
     [SerializeField, Min(1f)] private float maxDistance = 200f;
-    [Tooltip("Capas que el rayo puede golpear. Déjalo en Everything si no usas capas.")]
+    [Tooltip("Capas que el rayo puede golpear. Incluye la capa de las plantas Y la del indicador de venta.")]
     [SerializeField] private LayerMask selectableMask = ~0;
 
-    [Header("Opciones")]
+    [Header("Venta")]
+    [Tooltip("Qué clics venden una planta lista para vender.")]
+    [SerializeField] private SellClick sellClick = SellClick.PlantOrIndicator;
+
+    [Header("Paneles de información")]
     [Tooltip("Permitir tener los paneles de varias plantas abiertos a la vez.")]
     [SerializeField] private bool allowMultipleOpen = false;
     [Tooltip("Clic en una planta cuyo panel ya está abierto lo cierra.")]
@@ -29,7 +40,7 @@ public class PlantSelector : MonoBehaviour
     [SerializeField] private TopDownCameraController focusCamera;
 
     [Header("Depuración")]
-    [Tooltip("Escribe en la consola POR QUÉ un clic no abrió el panel.")]
+    [Tooltip("Escribe en la consola POR QUÉ un clic no abrió el panel ni vendió.")]
     [SerializeField] private bool debugLog = false;
 
     private readonly List<PlantDetailPanel> _open = new List<PlantDetailPanel>();
@@ -65,6 +76,7 @@ public class PlantSelector : MonoBehaviour
             Plant plant = hit.collider.GetComponentInParent<Plant>();
             if (plant != null)
             {
+                if (TrySell(plant, hit.collider)) return; // se vendió: no abrimos el panel
                 SelectPlant(plant);
                 return;
             }
@@ -79,6 +91,22 @@ public class PlantSelector : MonoBehaviour
         }
 
         if (closeOnEmptyClick) CloseAll();
+    }
+
+    /// <summary>Vende la planta si está lista y el modo de venta lo permite. Devuelve true si se vendió.</summary>
+    private bool TrySell(Plant plant, Collider clicked)
+    {
+        if (sellClick == SellClick.Off) return false;
+        if (!PlantValuation.Evaluate(plant).Sellable) return false;
+
+        if (sellClick == SellClick.IndicatorOnly)
+        {
+            // Solo vale el clic sobre el indicador de venta de ESA planta.
+            PlantSellIndicator indicator = plant.GetComponentInChildren<PlantSellIndicator>(true);
+            if (indicator == null || !indicator.Owns(clicked.transform)) return false;
+        }
+
+        return PlantShop.SellPlant(plant);
     }
 
     /// <summary>Abre (o cierra, si ya estaba abierto) el panel individual de la planta.</summary>
