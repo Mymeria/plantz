@@ -111,6 +111,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Shovel_UVs
       objectReference: {fileID: 0}
+    - target: {fileID: 5083937799825487871, guid: a9a78c3f49848034b987c229b3a637c3, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: afa9e9f191c89cf4882ccd919291ed5e, type: 2}
     - target: {fileID: 8909333998737965927, guid: a9a78c3f49848034b987c229b3a637c3, type: 3}
       propertyPath: m_LocalScale.x
       value: 5.7624
