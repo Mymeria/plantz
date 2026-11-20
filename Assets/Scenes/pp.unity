@@ -1066,27 +1066,27 @@ MonoBehaviour:
     plantEffectPrefab: {fileID: 0}
     plantEffectLifetime: 3
   - type: 1
-    itemPrefab: {fileID: 4355618703518138867, guid: 608de03219a66c84bbebe3c3b313d968, type: 3}
+    itemPrefab: {fileID: 8562449954178171704, guid: 275b315d260a57d4ab6909553fe08323, type: 3}
     heldEulerAngles: {x: 0, y: 0, z: 0}
     hoverHeight: 0
-    useTiltAngle: 100
-    tiltSeconds: 0.35
+    useTiltAngle: 0
+    tiltSeconds: 0.05
     plantEffectPrefab: {fileID: 0}
-    plantEffectLifetime: 3
+    plantEffectLifetime: 0.5
   - type: 4
-    itemPrefab: {fileID: 855593891392840798, guid: 27156e0d4691317478d91eb99816f1fc, type: 3}
+    itemPrefab: {fileID: 769673904742477395, guid: a5c1493352753ce4d9f26ea2d7c8bca2, type: 3}
     heldEulerAngles: {x: 0, y: 0, z: 0}
     hoverHeight: 0
-    useTiltAngle: 70
-    tiltSeconds: 0.5
+    useTiltAngle: 0
+    tiltSeconds: 0.05
     plantEffectPrefab: {fileID: 0}
     plantEffectLifetime: 3
   - type: 3
-    itemPrefab: {fileID: 575990922148491108, guid: 1160cb05599d44549949b6f1769518d3, type: 3}
+    itemPrefab: {fileID: 5670985628793760591, guid: f4f9810c1b48bfc41b4c31c1984c7457, type: 3}
     heldEulerAngles: {x: 0, y: 0, z: 0}
     hoverHeight: 0
-    useTiltAngle: 30
-    tiltSeconds: 0.3
+    useTiltAngle: 0
+    tiltSeconds: 0.05
     plantEffectPrefab: {fileID: 0}
     plantEffectLifetime: 2
   keepToolActive: 1
@@ -1106,6 +1106,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ToolItemModel
   particles: []
   effectDuration: 1.5
+  useAnimation: {fileID: 0}
 --- !u!1 &372636381
 GameObject:
   m_ObjectHideFlags: 0

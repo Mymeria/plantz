@@ -16,13 +16,18 @@ public class ToolItemModel : MonoBehaviour
     [Tooltip("Segundos que el modelo permanece en escena tras usarse (debe cubrir la duración de las partículas).")]
     [SerializeField, Min(0f)] private float effectDuration = 1.5f;
 
+    [Tooltip("Opcional: animación del FBX que se reproduce al USAR la herramienta. " +
+             "Añade un ModelAnimation al modelo con 'Play On Enable' DESACTIVADO y arrástralo aquí.")]
+    [SerializeField] private ModelAnimation useAnimation;
+
     /// <summary>Tiempo que debe esperarse antes de destruir el modelo usado.</summary>
-    public float EffectDuration => effectDuration;
+    public float EffectDuration => Mathf.Max(effectDuration, useAnimation != null ? useAnimation.Duration : 0f);
 
     /// <summary>Al añadir el componente, recoge automáticamente los ParticleSystem hijos.</summary>
     private void Reset()
     {
         particles = GetComponentsInChildren<ParticleSystem>();
+        useAnimation = GetComponentInChildren<ModelAnimation>();
     }
 
     private void Awake()
@@ -34,6 +39,8 @@ public class ToolItemModel : MonoBehaviour
     /// <summary>Reproduce todas las partículas del modelo.</summary>
     public void PlayEffect()
     {
+        if (useAnimation != null) useAnimation.Play();
+
         if (particles == null) return;
         foreach (ParticleSystem p in particles)
             if (p != null) p.Play(true);

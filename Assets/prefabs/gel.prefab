@@ -13,7 +13,6 @@ GameObject:
   - component: {fileID: 1660067407942006983}
   - component: {fileID: 1819054603151636108}
   - component: {fileID: 5603374405196146218}
-  - component: {fileID: 633974759166055212}
   m_Layer: 0
   m_Name: gel
   m_TagString: Untagged
@@ -128,34 +127,3 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ToolItemModel
   particles: []
   effectDuration: 1.5
---- !u!114 &633974759166055212
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5613692285839211140}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ba67f648171c5ac4481b6e2ef9635b22, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ToolController
-  worldCamera: {fileID: 0}
-  placementController: {fileID: 0}
-  maxDistance: 200
-  plantMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  fallbackGroundHeight: 0
-  tools:
-  - type: 2
-    itemPrefab: {fileID: 0}
-    heldEulerAngles: {x: 0, y: 0, z: 0}
-    hoverHeight: 0
-    useTiltAngle: 0
-    tiltSeconds: 0
-    plantEffectPrefab: {fileID: 0}
-    plantEffectLifetime: 0
-  keepToolActive: 1
-  validColor: {r: 0.45, g: 1, b: 0.45, a: 1}
-  invalidColor: {r: 1, g: 0.35, b: 0.35, a: 1}

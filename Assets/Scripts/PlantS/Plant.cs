@@ -267,10 +267,43 @@ public class Plant : MonoBehaviour
     //  ACCIONES DEL JUGADOR (API pública)
     // =====================================================================================
 
+    /// <summary>
+    /// ¿Se puede aplicar este insumo ahora mismo? Es la ÚNICA regla del juego para esto:
+    ///  - Abono y agua: solo en plantas vivas.
+    ///  - Gel: además la planta debe tener FERTILIZANTE ACTIVO.
+    /// 'reason' explica al jugador por qué no se puede (null si se puede).
+    /// </summary>
+    public bool CanApply(ToolType type, out string reason)
+    {
+        reason = null;
+
+        if (_isDead)
+        {
+            reason = "Esto solo se puede usar en plantas vivas.";
+            return false;
+        }
+
+        switch (type)
+        {
+            case ToolType.Fertilizer:
+            case ToolType.Water:
+                return true;
+
+            case ToolType.Gel:
+                if (_fertilizerTimeLeft > 0f) return true;
+                reason = "El gel solo se puede aplicar si la planta tiene fertilizante activo.";
+                return false;
+
+            default:
+                reason = "Esta herramienta no se aplica con este método.";
+                return false;
+        }
+    }
+
     /// <summary>Aplica fertilizante NPK: acelera el crecimiento un tiempo y da un poco de salud.</summary>
     public bool ApplyFertilizer()
     {
-        if (_isDead) return false;
+        if (!CanApply(ToolType.Fertilizer, out _)) return false;
         _fertilizerTimeLeft = fertilizerDuration; // si ya había, se renueva (no se acumula)
         _fertilizerCount++;
         AddHealth(fertilizerHealthBoost);
@@ -282,7 +315,7 @@ public class Plant : MonoBehaviour
     /// <summary>Aplica hidrogel: efecto largo, retiene agua y reduce el desgaste de salud.</summary>
     public bool ApplyGel()
     {
-        if (_isDead) return false;
+        if (!CanApply(ToolType.Gel, out _)) return false; // exige fertilizante activo
         _gelTimeLeft = gelDuration;
         _gelCount++;
         NotifyChanged();
@@ -292,7 +325,7 @@ public class Plant : MonoBehaviour
     /// <summary>Riega la planta: recupera salud.</summary>
     public bool Water()
     {
-        if (_isDead) return false;
+        if (!CanApply(ToolType.Water, out _)) return false;
         AddHealth(waterHealthRestore);
         AddStress(-waterStressRelief); // regar alivia el estrés
         NotifyChanged();
@@ -430,10 +463,20 @@ public class Plant : MonoBehaviour
     /// <summary>Muestra UN modelo (de fase o de muerta) y oculta todos los demás.</summary>
     private void ShowModel(GameObject active)
     {
+        // Si el modelo ya estaba activo, SetActive(true) no dispara OnEnable y su animación no se reiniciaría sola.
+        bool wasActive = active != null && active.activeSelf;
+
         for (int i = 0; i < phases.Length; i++)
             if (phases[i].model != null) phases[i].model.SetActive(phases[i].model == active);
 
         if (deadModel != null) deadModel.SetActive(deadModel == active);
+
+        // Si el modelo tiene una animación del FBX (ModelAnimation), arranca desde el principio.
+        if (wasActive)
+        {
+            ModelAnimation animation = active.GetComponent<ModelAnimation>();
+            if (animation != null) animation.Play();
+        }
     }
 
     /// <summary>La escala sigue a la altura real, así que crece de forma continua.</summary>
