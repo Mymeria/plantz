@@ -8,6 +8,9 @@ using UnityEngine.InputSystem;
 /// </summary>
 public static class GameInput
 {
+    /// <summary>¿Hay un mouse conectado?</summary>
+    public static bool HasPointer => Mouse.current != null;
+
     /// <summary>Posición del mouse en píxeles de pantalla.</summary>
     public static Vector2 PointerPosition =>
         Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
