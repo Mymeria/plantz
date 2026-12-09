@@ -22,6 +22,8 @@ public class TopDownCameraController : MonoBehaviour
     [SerializeField, Min(0.01f)] private float smoothTime = 0.1f;
     [Tooltip("Si está activo, la cámara se mueve más lento al acercarse y más rápido al alejarse.")]
     [SerializeField] private bool scalePanWithZoom = true;
+    [Tooltip("Si está activo, la cámara se puede mover aunque el juego esté en pausa.")]
+    [SerializeField] private bool moveWhilePaused = false;
 
     [Header("Zoom (rueda del mouse)")]
     [SerializeField] private bool enableZoom = true;
@@ -59,6 +61,9 @@ public class TopDownCameraController : MonoBehaviour
 
     private void LateUpdate()
     {
+        // Con el juego en pausa (Time.timeScale = 0) la cámara se queda quieta, salvo que se permita.
+        if (!moveWhilePaused && Time.timeScale <= 0f) return;
+
         // unscaledDeltaTime: la cámara responde aunque pausen el juego con Time.timeScale = 0.
         float dt = Time.unscaledDeltaTime;
 

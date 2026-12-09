@@ -1,18 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Qué clics venden una planta que ya está lista para vender.</summary>
-public enum SellClick
-{
-    Off = 0,              // los clics nunca venden; solo abren el panel de información
-    PlantOrIndicator = 1, // clic en la planta O en su indicador: se vende automáticamente
-    IndicatorOnly = 2     // solo el clic en el INDICADOR vende; el clic en la planta abre su panel
-}
-
 /// <summary>
 /// Detecta el clic del jugador sobre una planta y:
-///  - Si está LISTA PARA VENDER (y el modo lo permite): la vende automáticamente.
-///  - Si no: abre el panel de información PROPIO de esa planta (un PlantDetailPanel dentro del prefab).
+///  - Si el clic fue sobre su INDICADOR DE VENTA (y la planta está lista): la vende.
+///  - Si fue sobre la planta misma: abre su panel de información (un PlantDetailPanel dentro del prefab).
 /// Clic en el vacío o Escape cierran los paneles abiertos.
 /// No reacciona mientras el jugador sostiene algo (plántula o herramienta): eso lo sabe por PlayerHand.
 /// </summary>
@@ -25,10 +17,6 @@ public class PlantSelector : MonoBehaviour
     [SerializeField, Min(1f)] private float maxDistance = 200f;
     [Tooltip("Capas que el rayo puede golpear. Incluye la capa de las plantas Y la del indicador de venta.")]
     [SerializeField] private LayerMask selectableMask = ~0;
-
-    [Header("Venta")]
-    [Tooltip("Qué clics venden una planta lista para vender.")]
-    [SerializeField] private SellClick sellClick = SellClick.PlantOrIndicator;
 
     [Header("Paneles de información")]
     [Tooltip("Permitir tener los paneles de varias plantas abiertos a la vez.")]
@@ -52,7 +40,7 @@ public class PlantSelector : MonoBehaviour
 
     private void Update()
     {
-        if (GameInput.EscapePressed) CloseAll();
+        if (GameInput.EscapePressed && CloseAll()) PlayerHand.MarkAction(); // Escape cerró un panel: no abre la pausa
         if (!GameInput.ClickPressed) return;
 
         // Mientras se siembra o se usa una herramienta (o en el frame en que se acaba de hacer), el clic no es de selección.
@@ -76,8 +64,8 @@ public class PlantSelector : MonoBehaviour
             Plant plant = hit.collider.GetComponentInParent<Plant>();
             if (plant != null)
             {
-                if (TrySell(plant, hit.collider)) return; // se vendió: no abrimos el panel
-                SelectPlant(plant);
+                if (TrySellFromIndicator(plant, hit.collider)) return; // se vendió: no abrimos el panel
+                SelectPlant(plant);                                    // clic en la planta: panel de información
                 return;
             }
 
@@ -93,20 +81,16 @@ public class PlantSelector : MonoBehaviour
         if (closeOnEmptyClick) CloseAll();
     }
 
-    /// <summary>Vende la planta si está lista y el modo de venta lo permite. Devuelve true si se vendió.</summary>
-    private bool TrySell(Plant plant, Collider clicked)
+    /// <summary>
+    /// Vende la planta SOLO si el clic cayó sobre su indicador de venta (y está lista para vender).
+    /// Un clic sobre la planta misma no cuenta: eso abre el panel de información.
+    /// </summary>
+    private bool TrySellFromIndicator(Plant plant, Collider clicked)
     {
-        if (sellClick == SellClick.Off) return false;
-        if (!PlantValuation.Evaluate(plant).Sellable) return false;
+        PlantSellIndicator indicator = plant.GetComponentInChildren<PlantSellIndicator>(true);
+        if (indicator == null || !indicator.Owns(clicked.transform)) return false;
 
-        if (sellClick == SellClick.IndicatorOnly)
-        {
-            // Solo vale el clic sobre el indicador de venta de ESA planta.
-            PlantSellIndicator indicator = plant.GetComponentInChildren<PlantSellIndicator>(true);
-            if (indicator == null || !indicator.Owns(clicked.transform)) return false;
-        }
-
-        return PlantShop.SellPlant(plant);
+        return PlantShop.SellPlant(plant); // si todavía no es vendible, avisa y devuelve false
     }
 
     /// <summary>Abre (o cierra, si ya estaba abierto) el panel individual de la planta.</summary>
@@ -134,11 +118,18 @@ public class PlantSelector : MonoBehaviour
         if (focusCamera != null) focusCamera.FocusOn(plant.transform.position);
     }
 
-    private void CloseAll()
+    /// <summary>Cierra los paneles abiertos. Devuelve true si había alguno abierto.</summary>
+    private bool CloseAll()
     {
+        bool anyClosed = false;
         foreach (PlantDetailPanel p in _open)
-            if (p != null) p.Hide(); // (null = la planta fue destruida)
+        {
+            if (p == null || !p.IsOpen) continue; // (null = la planta fue destruida)
+            p.Hide();
+            anyClosed = true;
+        }
         _open.Clear();
+        return anyClosed;
     }
 
     private void Log(string message)

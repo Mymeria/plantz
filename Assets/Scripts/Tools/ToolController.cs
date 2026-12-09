@@ -26,11 +26,18 @@ public class ToolConfig
     [Tooltip("Prefab de partículas que aparece sobre la planta al usar la herramienta (destellos, gotas, tierra...).")]
     public GameObject plantEffectPrefab;
     [Min(0.5f)] public float plantEffectLifetime = 3f;
+
+    [Header("Sonidos")]
+    [Tooltip("Suena al TOMAR la herramienta (una sola vez; no se repite cuando aparece otra igual tras usarla).")]
+    public SoundCue pickSound;
+    [Tooltip("Suena en el momento del CONTACTO al usarla, junto con las partículas y la animación.")]
+    public SoundCue useSound;
 }
 
 /// <summary>
 /// Maneja las herramientas que el jugador sostiene con el mouse:
-///   - Abono, gel y agua: solo se pueden usar sobre una planta VIVA (y si alcanza el dinero).
+///   - Abono y agua: solo sobre una planta VIVA. El gel, además, exige que la planta tenga FERTILIZANTE ACTIVO.
+///     Todos cuestan dinero.
 ///   - Pala: retira cualquier planta (viva o muerta) y libera su espacio en el huerto.
 ///
 /// El modelo de la herramienta sigue al mouse y se tiñe de VERDE (se puede usar aquí) o ROJO (no).
@@ -57,6 +64,10 @@ public class ToolController : MonoBehaviour, IHandHolder
     [Header("Opciones")]
     [Tooltip("Tras usar una herramienta, el jugador sigue sosteniendo otra igual para usarla de nuevo.")]
     [SerializeField] private bool keepToolActive = true;
+
+    [Header("Sonido de acción no válida")]
+    [Tooltip("Suena cuando el jugador intenta usar un insumo donde no se puede (planta muerta, gel sin fertilizante, sin dinero).")]
+    [SerializeField] private SoundCue invalidSound;
 
     [Header("Colores de la previsualización")]
     [SerializeField] private Color validColor = new Color(0.45f, 1f, 0.45f);
@@ -115,6 +126,7 @@ public class ToolController : MonoBehaviour, IHandHolder
         _config = cfg;
         SpawnHeldItem();
         OnToolChanged?.Invoke(_currentTool);
+        cfg.pickSound?.Play(); // sonido de tomar la herramienta
     }
 
     /// <summary>Suelta la herramienta y destruye su modelo.</summary>
@@ -178,12 +190,12 @@ public class ToolController : MonoBehaviour, IHandHolder
 
     // ---------- Reglas de uso ----------
 
-    /// <summary>Abono, gel y agua: solo plantas VIVAS y con dinero. Pala: cualquier planta.</summary>
+    /// <summary>Abono, gel y agua: según Plant.CanApply (el gel exige fertilizante activo) y con dinero. Pala: cualquier planta.</summary>
     private bool CanUseOn(Plant target)
     {
         if (target == null) return false;
         if (_currentTool == ToolType.Shovel) return true;
-        return !target.IsDead && GameEconomy.CanPay(GameEconomy.PriceOf(_currentTool));
+        return target.CanApply(_currentTool, out _) && GameEconomy.CanPay(GameEconomy.PriceOf(_currentTool));
     }
 
     /// <summary>Avisa al jugador por qué no se pudo usar la herramienta.</summary>
@@ -191,8 +203,11 @@ public class ToolController : MonoBehaviour, IHandHolder
     {
         if (target == null || _currentTool == ToolType.Shovel) return; // clic en el suelo: no hace falta decir nada
 
-        if (target.IsDead)
-            GameEconomy.Announce("Esto solo se puede usar en plantas vivas.");
+        invalidSound?.Play();
+
+        // Primero la regla de la planta (viva / gel con fertilizante); si es válida, entonces el problema es el dinero.
+        if (!target.CanApply(_currentTool, out string reason))
+            GameEconomy.Announce(reason);
         else
             GameEconomy.CanAffordOrWarn(GameEconomy.PriceOf(_currentTool), GameEconomy.ConceptOf(_currentTool));
     }
@@ -236,6 +251,7 @@ public class ToolController : MonoBehaviour, IHandHolder
         // 2) Contacto: partículas del modelo y efecto sobre la planta
         ToolItemModel model = item.Instance.GetComponent<ToolItemModel>();
         if (model != null) model.PlayEffect();
+        cfg.useSound?.Play(); // sonido de la herramienta, en el momento del contacto
 
         if (cfg.plantEffectPrefab != null)
             Destroy(Instantiate(cfg.plantEffectPrefab, plantPos, Quaternion.identity), cfg.plantEffectLifetime);
