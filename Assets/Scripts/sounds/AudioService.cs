@@ -42,8 +42,8 @@ public class AudioService : MonoBehaviour
     private int _nextVoice;
     private static bool _warnedMissing;
 
-    /// <summary>Volumen final del ambiente (general x ambiente). 1 si no hay AudioService.</summary>
-    public static float AmbientVolume => Instance != null ? Instance.masterVolume * Instance.ambientVolume : 1f;
+    /// <summary>Volumen del ambiente antes del control general del AudioListener. 1 si no hay AudioService.</summary>
+    public static float AmbientVolume => Instance != null ? Instance.ambientVolume : 1f;
 
     private void Awake()
     {
@@ -56,6 +56,7 @@ public class AudioService : MonoBehaviour
         Instance = this;
 
         LoadVolumes();
+        AudioListener.volume = masterVolume;
 
         // Reserva de voces: AudioSources 2D (sin atenuación por distancia) creadas como hijos.
         _voices = new AudioSource[sfxVoices];
@@ -74,6 +75,7 @@ public class AudioService : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance != this) return;
+        AudioListener.volume = 1f;
         Instance = null;
         PlayerPrefs.Save(); // asegura que los volúmenes quedan guardados
     }
@@ -128,7 +130,10 @@ public class AudioService : MonoBehaviour
         {
             case VolumeChannel.Sfx: Instance.sfxVolume = value; break;
             case VolumeChannel.Ambient: Instance.ambientVolume = value; break;
-            default: Instance.masterVolume = value; break;
+            default:
+                Instance.masterVolume = value;
+                AudioListener.volume = value;
+                break;
         }
 
         if (Instance.saveVolumes) PlayerPrefs.SetFloat(PrefsPrefix + channel, value);
@@ -151,7 +156,7 @@ public class AudioService : MonoBehaviour
     {
         AudioSource voice = GetFreeVoice();
         voice.clip = clip;
-        voice.volume = Mathf.Clamp01(volume) * masterVolume * sfxVolume;
+        voice.volume = Mathf.Clamp01(volume) * sfxVolume;
         voice.pitch = pitchVariation > 0f ? 1f + Random.Range(-pitchVariation, pitchVariation) : 1f;
         voice.Play();
     }

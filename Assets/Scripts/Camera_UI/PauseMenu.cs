@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Menú de pausa: congela el juego (Time.timeScale = 0), muestra los controles de volumen
-/// (con VolumeSlider) y botones para continuar y salir.
+/// y botones para continuar y salir.
 ///
 ///  - Se abre con Escape o con un botón de la UI (campo 'Open Button').
 ///  - Escape primero cancela lo que el jugador tenga en la mano (herramienta, plántula), cierra la tienda

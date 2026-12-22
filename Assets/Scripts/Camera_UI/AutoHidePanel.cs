@@ -17,7 +17,7 @@ public enum SlideDirection
 ///
 /// Publica su PROGRESO (0 = escondido, 1 = visible) para que otras animaciones, como unas raíces
 /// dibujadas, se muevan EXACTAMENTE sincronizadas con el panel, incluso si el jugador interrumpe
-/// el movimiento a la mitad (ver ProgressSpriteAnimation).
+/// el movimiento a la mitad.
 ///
 /// Uso: añadir al contenedor RectTransform de la barra (que debe estar pegada al borde de la pantalla
 /// por donde se esconde). Todo lo que esté dentro se mueve junto.

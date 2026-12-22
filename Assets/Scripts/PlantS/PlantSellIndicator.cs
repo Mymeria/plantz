@@ -86,16 +86,16 @@ public class PlantSellIndicator : TogglePanel
     /// <summary>Muestra u oculta el indicador según si la planta se puede vender, y actualiza el valor.</summary>
     private void Refresh()
     {
-        PlantValue value = PlantValuation.Evaluate(_plant);
+        bool sellable = PlantValuation.TryGetSalePrice(_plant, out int price);
 
-        if (value.Sellable != IsOpen)
+        if (sellable != IsOpen)
         {
-            if (value.Sellable) Show();
+            if (sellable) Show();
             else Hide();
         }
 
-        if (value.Sellable && valueText != null)
-            valueText.text = GameEconomy.FormatMoney(value.Total);
+        if (sellable && valueText != null)
+            valueText.text = GameEconomy.FormatMoney(price);
     }
 
     /// <summary>Movimiento suave de subir y bajar, para llamar la atención del jugador.</summary>

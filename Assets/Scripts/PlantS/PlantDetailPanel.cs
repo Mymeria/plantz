@@ -133,7 +133,7 @@ public class PlantDetailPanel : TogglePanel
     {
         if (s.IsDead) return "<b>Valor de venta:</b> sin valor";
 
-        PlantValue v = PlantValuation.Evaluate(_plant);
+        PlantValue v = PlantValuation.Evaluate(s, _plant.SellSettings);
         return v.Sellable
             ? $"<b>Valor de venta:</b> {GameEconomy.FormatMoney(v.Total)}"
             : $"<b>Valor de venta:</b> aún no se puede vender (desde: {_plant.GetPhaseName(v.MinPhase)})";

@@ -2908,6 +2908,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Plant
   plantName: lechuga
+  growthVfx: {fileID: 47754177410653316, guid: 0fb5c62459d0aee46a8e45039b46c693, type: 3}
+  emissionSeconds: 0.8
+  effectScale: 0.5
   phases:
   - phase: 0
     displayName: "Pl\xE1ntula"

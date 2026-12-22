@@ -13,8 +13,11 @@ public static class PlantShop
     private static readonly List<Plant> Buffer = new List<Plant>();
 
     /// <summary>Recoge las plantas vendibles de todos los huertos. (Devuelve una lista compartida: no la guardes.)</summary>
-    public static List<Plant> CollectSellable()
+    public static List<Plant> CollectSellable() => CollectSellable(out _);
+
+    private static List<Plant> CollectSellable(out int total)
     {
+        total = 0;
         Buffer.Clear();
         foreach (GardenZone zone in GardenZone.All)
         {
@@ -22,7 +25,9 @@ public static class PlantShop
             for (int i = 0; i < plants.Count; i++)
             {
                 Plant p = plants[i];
-                if (p != null && PlantValuation.Evaluate(p).Sellable) Buffer.Add(p);
+                if (p == null || !PlantValuation.TryGetSalePrice(p, out int price)) continue;
+                Buffer.Add(p);
+                total += price;
             }
         }
         return Buffer;
@@ -31,18 +36,16 @@ public static class PlantShop
     /// <summary>Cuántas plantas hay listas para vender y cuánto valdrían en total ahora mismo.</summary>
     public static int EstimateTotal(out int count)
     {
-        List<Plant> sellable = CollectSellable();
+        List<Plant> sellable = CollectSellable(out int total);
         count = sellable.Count;
 
-        int total = 0;
-        foreach (Plant p in sellable) total += PlantValuation.Evaluate(p).Total;
         return total;
     }
 
     /// <summary>Vende TODAS las plantas vendibles. Devuelve el dinero ganado.</summary>
     public static int SellAll()
     {
-        List<Plant> sellable = CollectSellable();
+        List<Plant> sellable = CollectSellable(out int total);
         if (sellable.Count == 0)
         {
             GameEconomy.Announce("No tienes plantas listas para vender.");
@@ -50,10 +53,6 @@ public static class PlantShop
         }
 
         int count = sellable.Count;
-        int total = 0;
-
-        // Primero se suma todo al precio actual y luego se destruyen.
-        foreach (Plant p in sellable) total += PlantValuation.Evaluate(p).Total;
         foreach (Plant p in sellable) Object.Destroy(p.gameObject); // el huerto libera su espacio solo
 
         GameEconomy.AddMoney(total);

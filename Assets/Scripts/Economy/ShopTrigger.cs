@@ -36,7 +36,7 @@ public class ShopTrigger : MonoBehaviour, IPointerClickHandler
             Debug.Log("[ShopTrigger] Se añadió un PhysicsRaycaster a la cámara principal para detectar clics en objetos 3D.", this);
         }
 
-        if (FindFirstObjectByType<EventSystem>() == null)
+        if (FindAnyObjectByType<EventSystem>() == null)
             Debug.LogWarning("[ShopTrigger] No hay un EventSystem en la escena: los clics en objetos 3D no funcionarán.", this);
     }
 

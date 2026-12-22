@@ -30,16 +30,32 @@ public readonly struct PlantValue
 /// </summary>
 public static class PlantValuation
 {
-    public static PlantValue Evaluate(Plant plant)
+    public static bool TryGetSalePrice(Plant plant, out int price)
     {
-        PlantSnapshot s = plant.GetSnapshot();
         PlantSellSettings cfg = plant.SellSettings;
+        if (!CanSell(plant.IsDead, plant.CurrentPhase, cfg))
+        {
+            price = 0;
+            return false;
+        }
+
+        price = Evaluate(plant.GetSnapshot(), cfg).Total;
+        return true;
+    }
+
+    private static bool CanSell(bool dead, PlantPhase phase, PlantSellSettings cfg) =>
+        !dead && (int)phase >= (int)cfg.minSellPhase;
+
+    public static PlantValue Evaluate(Plant plant) => Evaluate(plant.GetSnapshot(), plant.SellSettings);
+
+    public static PlantValue Evaluate(PlantSnapshot s, PlantSellSettings cfg)
+    {
 
         float health = Mathf.Clamp01(s.Health / 100f);
         float stress = cfg.EvaluateStress(s.Stress / 100f);
         float market = MarketSimulator.CurrentMultiplier;
 
-        bool sellable = !s.IsDead && (int)s.Phase >= (int)cfg.minSellPhase;
+        bool sellable = CanSell(s.IsDead, s.Phase, cfg);
         int total = sellable
             ? Mathf.Max(0, Mathf.RoundToInt(cfg.baseValue * health * stress * market))
             : 0;

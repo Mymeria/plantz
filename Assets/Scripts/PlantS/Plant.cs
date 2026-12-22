@@ -89,6 +89,11 @@ public class Plant : MonoBehaviour
     [Header("Fases (5)")]
     [SerializeField] private PlantPhaseConfig[] phases = new PlantPhaseConfig[5];
 
+    [Header("Efecto de crecimiento")]
+    [SerializeField] private GameObject growthVfx;
+    [SerializeField, Min(0.05f)] private float emissionSeconds = 0.8f;
+    [SerializeField, Min(0.01f)] private float effectScale = 0.5f;
+
     [Header("Tiempo")]
     [Tooltip("Multiplicador global de velocidad (lo controla el manager o un slider).")]
     [SerializeField, Min(0f)] private float timeScale = 1f;
@@ -425,13 +430,39 @@ public class Plant : MonoBehaviour
         OnStateChanged?.Invoke(this);
     }
 
+    /// <summary>Emite partículas una vez por avance de fase.</summary>
+    private System.Collections.IEnumerator PlayGrowthVfx()
+    {
+        var effect = Instantiate(growthVfx, transform.position, growthVfx.transform.rotation);
+        effect.transform.localScale *= effectScale;
+        var particles = effect.GetComponentsInChildren<ParticleSystem>();
+        foreach (var system in particles)
+        {
+            var main = system.main;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            system.Play(false);
+        }
+
+        // Limita la vida del efecto incluso si se vende la planta durante la emisión.
+        Destroy(effect, emissionSeconds + 3f);
+        yield return new WaitForSeconds(emissionSeconds);
+        foreach (var system in particles)
+            if (system != null) system.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+    }
+
     /// <summary>Recalcula fase, altura y apariencia según _growthTime.</summary>
     private void UpdatePhaseAndHeight()
     {
         // --- Fase: la última cuyo umbral ya fue superado ---
         int newIndex = 0;
-        for (int i = 0; i < phases.Length; i++)
-            if (_growthTime >= phases[i].startsAtGrowthTime) newIndex = i;
+        for (int i = phases.Length - 1; i > 0; i--)
+        {
+            if (_growthTime >= phases[i].startsAtGrowthTime)
+            {
+                newIndex = i;
+                break;
+            }
+        }
 
         // --- Altura: interpolación suave entre la fase actual y la siguiente ---
         PlantPhaseConfig current = phases[newIndex];
@@ -452,9 +483,11 @@ public class Plant : MonoBehaviour
         // --- Cambio de fase: solo entonces cambiamos de modelo y avisamos ---
         if (newIndex != _phaseIndex)
         {
+            bool advanced = _phaseIndex >= 0 && newIndex > _phaseIndex;
             _phaseIndex = newIndex;
             ShowModel(current.model);
             if (animator != null) animator.SetInteger(PhaseHash, (int)current.phase);
+            if (advanced && growthVfx != null) StartCoroutine(PlayGrowthVfx());
             OnPhaseChanged?.Invoke(this, current);
             OnStateChanged?.Invoke(this);
         }
@@ -486,7 +519,8 @@ public class Plant : MonoBehaviour
 
         float maxHeight = Mathf.Max(0.0001f, phases[phases.Length - 1].heightCm);
         float s = Mathf.Lerp(minVisualScale, maxVisualScale, _heightCm / maxHeight);
-        visualRoot.localScale = Vector3.one * s; // escala uniforme en X, Y, Z
+        Vector3 scale = Vector3.one * s;
+        if (!visualRoot.localScale.Equals(scale)) visualRoot.localScale = scale; // escala uniforme en X, Y, Z
     }
 
     /// <summary>

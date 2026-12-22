@@ -52,7 +52,7 @@ public class PlantPlacementController : MonoBehaviour, IHandHolder
         if (worldCamera == null) worldCamera = Camera.main;
 
         if (gardens == null || gardens.Length == 0)
-            gardens = FindObjectsByType<GardenZone>(FindObjectsSortMode.None);
+            gardens = FindObjectsByType<GardenZone>();
     }
 
     private void OnDisable()

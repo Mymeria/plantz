@@ -14,7 +14,7 @@ public class PlantingSound : MonoBehaviour
 
     private void OnEnable()
     {
-        if (placementController == null) placementController = FindFirstObjectByType<PlantPlacementController>();
+        if (placementController == null) placementController = FindAnyObjectByType<PlantPlacementController>();
         if (placementController == null)
         {
             Debug.LogWarning("[PlantingSound] No hay un PlantPlacementController en la escena.", this);
