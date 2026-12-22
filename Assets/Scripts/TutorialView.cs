@@ -118,16 +118,16 @@ internal sealed class TutorialView
         RectTransformUtility.RectangleContainsScreenPoint(card, pos) ||
         RectTransformUtility.RectangleContainsScreenPoint(skip, pos);
 
-    public void Layout(GardenTutorial.Step step, bool world, Vector3 target, Camera camera)
+    public void Layout(GardenTutorial.Step step, bool world, Vector3 target, Camera camera, Button highlighted)
     {
         float w = Width, h = Height;
         Place(root, 0, 0, w, h);
-        Place(skip, w-265, h-83, 230, 53);
+        Place(skip, step.objetivo == GardenTutorial.Goal.CerrarFicha ? 36 : w-265, h-83, 230, 53);
         Vector2 point = new Vector2(w/2,h/2), size = Vector2.zero;
-        bool button = !world && step.boton != null && step.objetivo != GardenTutorial.Goal.Dialogo;
+        bool button = !world && highlighted != null && step.objetivo != GardenTutorial.Goal.Dialogo;
         if (button)
         {
-            RectTransform rt = (RectTransform)step.boton.transform;
+            RectTransform rt = (RectTransform)highlighted.transform;
             rt.GetWorldCorners(corners);
             var owner = rt.GetComponentInParent<Canvas>().rootCanvas;
             Camera ui = owner.renderMode == RenderMode.ScreenSpaceOverlay ? null : owner.worldCamera;

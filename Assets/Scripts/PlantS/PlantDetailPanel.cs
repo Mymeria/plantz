@@ -41,6 +41,7 @@ public class PlantDetailPanel : TogglePanel
 
     [Header("Botones")]
     [SerializeField] private Button closeButton;
+    public Button CloseButton => closeButton;
 
     private Plant _plant;    // planta mostrada actualmente
     private Plant _ownPlant; // planta dueña de este panel (modo individual)

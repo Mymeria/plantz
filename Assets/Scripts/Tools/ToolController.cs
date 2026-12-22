@@ -252,6 +252,8 @@ public class ToolController : MonoBehaviour, IHandHolder
         // 2) Contacto: partículas del modelo y efecto sobre la planta
         ToolItemModel model = item.Instance.GetComponent<ToolItemModel>();
         if (model != null) model.PlayEffect();
+        if (cfg.type == ToolType.Fertilizer && item.Instance.TryGetComponent(out FertilizerPour pour))
+            pour.Play(plantPos);
         cfg.useSound?.Play(); // sonido de la herramienta, en el momento del contacto
 
         if (cfg.plantEffectPrefab != null)

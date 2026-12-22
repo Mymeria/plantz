@@ -74,6 +74,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50ee9584bd186a847b54254e90f7050e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6519035085078096271}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50ee9584bd186a847b54254e90f7050e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6519035085078096272}
   m_SourcePrefab: {fileID: 100100000, guid: 50ee9584bd186a847b54254e90f7050e, type: 3}
 --- !u!1 &8562449954178171704 stripped
 GameObject:
@@ -92,8 +95,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 053ff7e844dba494db2a3a75cab8740b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ToolItemModel
-  particles:
-  - {fileID: 5670252092394063275, guid: 608de03219a66c84bbebe3c3b313d968, type: 3}
+  particles: []
   effectDuration: 1.5
   useAnimation: {fileID: 6519035085078096271}
 --- !u!114 &6519035085078096271
@@ -112,3 +114,23 @@ MonoBehaviour:
   clip: {fileID: -7376461519002184395, guid: 50ee9584bd186a847b54254e90f7050e, type: 3}
   playOnEnable: 0
   speed: 1
+--- !u!114 &6519035085078096272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8562449954178171704}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7bcdd46dbe246a3890c152d028832bb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FertilizerPour
+  material: {fileID: 2100000, guid: d7c4f0e68fd74db29f2db66ece712bcd, type: 2}
+  grainMesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+  sizeRange: {x: 0.018, y: 0.036}
+  mouthOffset: {x: 0, y: 1.45, z: 0}
+  delay: 0.22
+  duration: 0.65
+  grains: 34
+  spread: 0.105

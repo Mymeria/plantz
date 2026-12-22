@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 public class GardenTutorial : MonoBehaviour
 {
-    public enum Goal { Dialogo, ElegirLechuga, Sembrar, ElegirRegadera, Regar, Fertilizar, Inspeccionar, Tienda, Boton }
+    public enum Goal { Dialogo, ElegirLechuga, Sembrar, ElegirRegadera, Regar, Fertilizar, Inspeccionar, Tienda, Boton, CerrarFicha }
     [Serializable]
     public class Step
     {
@@ -128,6 +128,7 @@ public class GardenTutorial : MonoBehaviour
                     seed = null;
                     break;
                 case Goal.Inspeccionar: valid = planted && !water && seed == null; break;
+                case Goal.CerrarFicha: valid = planted; break;
                 case Goal.Tienda: valid = step.boton != null && step.boton.GetComponent<ShopTrigger>() != null; break;
                 case Goal.Boton: valid = step.boton != null; break;
             }
@@ -140,6 +141,9 @@ public class GardenTutorial : MonoBehaviour
 
     private void Present()
     {
+        // También permite abrir la tienda si se elimina el paso de cierre en el Inspector.
+        if (Objective == Goal.Tienda && detail != null && detail.IsOpen) detail.Hide();
+        if (Objective == Goal.CerrarFicha && detail != null && detail.CloseButton == null) detail.Hide();
         applying = Objective == Goal.Fertilizar && herramientas.CurrentTool == ToolType.Fertilizer;
         if (Objective == Goal.Boton && Current.boton != null) Current.boton.onClick.AddListener(Advance);
         Display();
@@ -183,6 +187,7 @@ public class GardenTutorial : MonoBehaviour
         if (active != this) return;
         if ((Objective == Goal.ElegirLechuga && siembra.IsHoldingPlant) ||
             (Objective == Goal.Inspeccionar && detail != null && detail.IsOpen) ||
+            (Objective == Goal.CerrarFicha && (detail == null || !detail.IsOpen)) ||
             (Objective == Goal.Tienda && ShopWindow.Instance != null && ShopWindow.Instance.IsOpen))
         {
             Advance();
@@ -194,7 +199,8 @@ public class GardenTutorial : MonoBehaviour
     private void Layout()
     {
         Vector3 focus = Objective == Goal.Sembrar ? plot.bounds.center : plant != null ? plant.transform.position : Vector3.zero;
-        view.Layout(Current, WorldStep, focus, camara);
+        Button button = Objective == Goal.CerrarFicha && detail != null ? detail.CloseButton : Current.boton;
+        view.Layout(Current, WorldStep, focus, camara, button);
     }
 
     private void Unbind()

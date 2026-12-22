@@ -1847,6 +1847,16 @@ MonoBehaviour:
     oscurecer: 1
     bloquearCamara: 1
     pausarCultivos: 1
+  - titulo: "Cerrar la ficha"
+    texto: "¡Ya conoces el estado de tu lechuga! Pulsa Cerrar, arriba a la derecha, para volver al huerto."
+    objetivo: 9
+    boton: {fileID: 0}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
   - titulo: "La tienda"
     texto: "Cuando tu lechuga madure podrás venderla. Abre la tienda para ver dónde consultar el valor de tu cosecha."
     objetivo: 7
