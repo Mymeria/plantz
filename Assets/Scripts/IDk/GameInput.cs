@@ -21,14 +21,15 @@ public static class GameInput
 
     /// <summary>Tecla Escape pulsada en este frame.</summary>
     public static bool EscapePressed =>
-        Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+        !GardenTutorial.Running && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
     /// <summary>Clic derecho o Escape: "soltar lo que tengo en la mano".</summary>
     public static bool CancelPressed =>
-        EscapePressed || (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame);
+        EscapePressed || (!GardenTutorial.Running && Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame);
 
     /// <summary>¿El mouse está sobre un elemento de la UI?</summary>
     public static bool IsPointerOverUI =>
+        GardenTutorial.Running ? GardenTutorial.BlocksPointer :
         EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 
     /// <summary>Rayo desde la cámara hacia el mouse.</summary>

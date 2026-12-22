@@ -42,6 +42,7 @@ public class PlantPlacementController : MonoBehaviour, IHandHolder
     private readonly List<Plant> _plantedPlants = new List<Plant>();
 
     /// <summary>Altura Y del suelo.</summary>
+    public bool IsHoldingPlant => _held != null;
     public float GroundHeight => groundHeight;
 
     /// <summary>Se dispara cuando una planta queda sembrada (sonidos, puntaje...).</summary>
@@ -174,7 +175,7 @@ public class PlantPlacementController : MonoBehaviour, IHandHolder
         PlayerHand.Drop(this);
         OnPlanted?.Invoke(planted);
 
-        if (continuousPlacement) BeginPlacement(prefab, cost); // otra plántula del mismo tipo
+        if (continuousPlacement && !GardenTutorial.Running) BeginPlacement(prefab, cost); // otra plántula del mismo tipo
     }
 
     /// <summary>Destruye lo sostenido (si hay algo) y limpia el estado.</summary>

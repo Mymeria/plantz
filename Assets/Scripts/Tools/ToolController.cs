@@ -84,6 +84,7 @@ public class ToolController : MonoBehaviour, IHandHolder
 
     /// <summary>Se dispara al cambiar de herramienta (None = no hay ninguna).</summary>
     public event Action<ToolType> OnToolChanged;
+    public event Action<ToolType, Plant> ToolApplied;
 
     private float GroundY => placementController != null ? placementController.GroundHeight : fallbackGroundHeight;
 
@@ -193,7 +194,7 @@ public class ToolController : MonoBehaviour, IHandHolder
     /// <summary>Abono, gel y agua: según Plant.CanApply (el gel exige fertilizante activo) y con dinero. Pala: cualquier planta.</summary>
     private bool CanUseOn(Plant target)
     {
-        if (target == null) return false;
+        if (target == null || !GardenTutorial.AllowsPlant(target)) return false;
         if (_currentTool == ToolType.Shovel) return true;
         return target.CanApply(_currentTool, out _) && GameEconomy.CanPay(GameEconomy.PriceOf(_currentTool));
     }
@@ -267,8 +268,9 @@ public class ToolController : MonoBehaviour, IHandHolder
         if (_held == item) _held = null;
         _busy = false;
 
-        if (keepToolActive && _currentTool == cfg.type) SpawnHeldItem();
+        if (!GardenTutorial.Running && keepToolActive && _currentTool == cfg.type) SpawnHeldItem();
         else CancelTool();
+        ToolApplied?.Invoke(cfg.type, target);
     }
 
     // ---------- Utilidades ----------

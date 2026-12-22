@@ -8,6 +8,7 @@ public class ToolButton : PurchaseButton
 {
     [SerializeField] private ToolController toolController;
     [SerializeField] private ToolType tool = ToolType.Fertilizer;
+    public ToolType Type => tool;
 
     [Tooltip("Objeto (ej. un borde o resplandor) que se muestra mientras esta herramienta está activa.")]
     [SerializeField] private GameObject activeIndicator;

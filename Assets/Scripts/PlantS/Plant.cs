@@ -251,7 +251,7 @@ public class Plant : MonoBehaviour
 
     private void Update()
     {
-        if (_isDead) return;
+        if (_isDead || GardenTutorial.FreezePlants) return;
 
         // Delta de tiempo escalado: independiente de los FPS.
         float dt = Time.deltaTime * timeScale;

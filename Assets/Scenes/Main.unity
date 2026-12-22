@@ -1718,6 +1718,7 @@ GameObject:
   - component: {fileID: 316655979}
   - component: {fileID: 316655980}
   - component: {fileID: 316655981}
+  - component: {fileID: 316655982}
   m_Layer: 0
   m_Name: Planting
   m_TagString: Untagged
@@ -1761,6 +1762,120 @@ MonoBehaviour:
   continuousPlacement: 0
   validColor: {r: 0.45, g: 1, b: 0.45, a: 1}
   invalidColor: {r: 1, g: 0.35, b: 0.35, a: 1}
+--- !u!114 &316655982
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 316655978}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1db7e23ea019438e899c9bcd20c66d0a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::GardenTutorial
+  iniciarPrimeraVez: 1
+  nombre: Lina
+  pasos:
+  - titulo: "Bienvenida"
+    texto: "¡Hola! Soy Lina. Vamos a cultivar tu primera lechuga. Cuando terminemos, el huerto será todo tuyo."
+    objetivo: 0
+    boton: {fileID: 0}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 0
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  - titulo: "Tu primera lechuga"
+    texto: "Pulsa el botón de la lechuga en la barra de abajo para tomar una plántula."
+    objetivo: 1
+    boton: {fileID: 281235578}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  - titulo: "A sembrar"
+    texto: "Busca un espacio libre en la tierra. Cuando la plántula se vea verde, haz clic para sembrarla."
+    objetivo: 2
+    boton: {fileID: 0}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 0
+    pausarCultivos: 1
+  - titulo: "La regadera"
+    texto: "¡Ya tiene raíces! Elige la regadera para darle su primer riego."
+    objetivo: 3
+    boton: {fileID: 1964295831}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  - titulo: "El primer riego"
+    texto: "Haz clic en la lechuga que acabas de sembrar. El agua le ayuda a recuperar salud."
+    objetivo: 4
+    boton: {fileID: 0}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  - titulo: "Fertilizante"
+    texto: "El fertilizante acelera el crecimiento. Selecciona el abono en la barra."
+    objetivo: 5
+    boton: {fileID: 1006810302}
+    alSeleccionar: "Ahora haz clic sobre tu lechuga para aplicar el fertilizante."
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  - titulo: "Conoce tu planta"
+    texto: "Selecciona tu lechuga para abrir su ficha. Allí puedes consultar su salud, su fase y su nivel de estrés."
+    objetivo: 6
+    boton: {fileID: 0}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  - titulo: "La tienda"
+    texto: "Cuando tu lechuga madure podrás venderla. Abre la tienda para ver dónde consultar el valor de tu cosecha."
+    objetivo: 7
+    boton: {fileID: 2041242096}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 1
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  - titulo: "¡Todo listo!"
+    texto: "Cierra la tienda cuando quieras volver al huerto. Cuida tu lechuga y observa cómo crece. ¡Buena cosecha!"
+    objetivo: 0
+    boton: {fileID: 0}
+    alSeleccionar: ""
+    expresion: {fileID: 0}
+    flecha: 0
+    oscurecer: 1
+    bloquearCamara: 1
+    pausarCultivos: 1
+  personaje: {fileID: 0}
+  globo: {fileID: 0}
+  flecha: {fileID: 0}
+  continuar: {fileID: 0}
+  siembra: {fileID: 316655980}
+  herramientas: {fileID: 339783345}
+  huerto: {fileID: 89047777}
+  barra: {fileID: 73361458}
+  camara: {fileID: 970072369}
 --- !u!114 &316655981
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3977,7 +4092,7 @@ RectTransform:
   m_Father: {fileID: 1613898052}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -4287,7 +4402,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &916771050
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6633,7 +6748,7 @@ RectTransform:
   m_Father: {fileID: 1285910024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 10, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -8638,7 +8753,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &2118540306
 RectTransform:
   m_ObjectHideFlags: 0

@@ -15,6 +15,7 @@ public class PlantSpawnButton : PurchaseButton
     [SerializeField, Min(0)] private int price = 20;
 
     protected override int Price => price;
+    public int SeedlingPrice => price;
 
     protected override void OnPressed()
     {

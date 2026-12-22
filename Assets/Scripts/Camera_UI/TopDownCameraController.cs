@@ -62,6 +62,7 @@ public class TopDownCameraController : MonoBehaviour
     private void LateUpdate()
     {
         // Con el juego en pausa (Time.timeScale = 0) la cámara se queda quieta, salvo que se permita.
+        if (GardenTutorial.LockCamera) return;
         if (!moveWhilePaused && Time.timeScale <= 0f) return;
 
         // unscaledDeltaTime: la cámara responde aunque pausen el juego con Time.timeScale = 0.

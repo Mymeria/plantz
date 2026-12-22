@@ -40,6 +40,7 @@ public class PlantSelector : MonoBehaviour
 
     private void Update()
     {
+        if (!GardenTutorial.AllowSelection) return;
         if (GameInput.EscapePressed && CloseAll()) PlayerHand.MarkAction(); // Escape cerró un panel: no abre la pausa
         if (!GameInput.ClickPressed) return;
 
@@ -64,7 +65,8 @@ public class PlantSelector : MonoBehaviour
             Plant plant = hit.collider.GetComponentInParent<Plant>();
             if (plant != null)
             {
-                if (TrySellFromIndicator(plant, hit.collider)) return; // se vendió: no abrimos el panel
+                if (!GardenTutorial.AllowsPlant(plant)) return;
+                if (!GardenTutorial.Running && TrySellFromIndicator(plant, hit.collider)) return; // se vendió: no abrimos el panel
                 SelectPlant(plant);                                    // clic en la planta: panel de información
                 return;
             }
