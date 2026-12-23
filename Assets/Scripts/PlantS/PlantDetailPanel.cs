@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem.HID;
 using UnityEngine.UI;
 
 /// <summary>
@@ -14,6 +13,10 @@ using UnityEngine.UI;
 /// </summary>
 public class PlantDetailPanel : TogglePanel
 {
+    [SerializeField] private Texture2D notebook;
+    private NotebookView book;
+    private Image healthLevel, stressLevel, illustration;
+
     [Header("Modo")]
     [Tooltip("ACTIVAR si este panel está DENTRO del prefab de la planta (panel individual por planta).")]
     [SerializeField] private bool bindToOwnPlant = false;
@@ -87,8 +90,27 @@ public class PlantDetailPanel : TogglePanel
         Show();
     }
 
+    private void PrepareNotebook()
+    {
+        book = new NotebookView(panelRoot, notebook, closeButton, titleText.font);
+        illustration = book.Illustration();
+        book.Field(titleText, 115, 114, 420, 66, 47, FontStyles.Bold | FontStyles.Italic, NotebookView.Forest);
+        book.Field(phaseText, 105, 449, 440, 39, 26, FontStyles.Bold, NotebookView.Forest);
+        book.Field(descriptionText, 105, 494, 440, 57, 23, FontStyles.Italic);
+        book.Field(lifetimeText, 100, 551, 240, 40, 22);
+        book.Field(heightText, 340, 551, 210, 40, 22);
+        healthText = book.Field(healthText, 660, 185, 430, 45, 25);
+        stressText = book.Field(stressText, 660, 264, 430, 45, 25);
+        healthLevel = book.Meter("Salud", 234, new Color32(70, 132, 77, 255));
+        stressLevel = book.Meter("Estrés", 313, new Color32(193, 101, 49, 255));
+        book.Field(fertilizerText, 663, 412, 424, 41, 23);
+        gelText = book.Field(gelText, 663, 457, 424, 41, 23);
+        book.Field(valueText, 665, 518, 420, 73, 26, FontStyles.Normal, NotebookView.Forest);
+    }
+
     protected override void OnShown()
     {
+        if (notebook != null && book == null) PrepareNotebook();
         if (_plant == null) _plant = _ownPlant; // modo individual: Show() sin argumentos
         if (_plant != null) Refresh();
     }
@@ -104,26 +126,36 @@ public class PlantDetailPanel : TogglePanel
     {
         PlantSnapshot s = _plant.GetSnapshot();
 
-        Set(titleText, _plant.PlantName);
+        Set(titleText, $"<smallcaps>{_plant.PlantName}</smallcaps>");
         Set(phaseText, s.IsDead
-            ? "<b>Fase:</b> <color=#9E9E9E>Muerta</color>"
-            : $"<b>Fase:</b> {s.PhaseName} ({(int)s.Phase + 1}/5)");
+            ? "<b>Fase:</b> <color=#74534A>Muerta</color>"
+            : $"<b>Fase:</b> {s.PhaseName} ({_plant.PhaseNumber}/{_plant.PhaseCount})");
         Set(descriptionText, _plant.PhaseDescription);
-        Set(lifetimeText, $"<b>Tiempo de vida:</b> {PlantInfoFormat.FormatTime(s.LifetimeSeconds)}");
+        Set(lifetimeText, $"<b>Tiempo:</b> {PlantInfoFormat.FormatTime(s.LifetimeSeconds)}");
         Set(heightText, $"<b>Altura:</b> {s.HeightCm:0.0} cm");
 
+        if (book != null)
+        {
+            Sprite sprite = _plant.NotebookSprite;
+            if (illustration.sprite != sprite) illustration.sprite = sprite;
+            illustration.enabled = sprite != null;
+            healthLevel.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(s.Health / 100f), 1);
+            stressLevel.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(s.Stress / 100f), 1);
+        }
+
         Set(fertilizerText, "<b>Fertilizante:</b> " +
-            (s.FertilizerActive ? $"Activo ({_plant.FertilizerTimeLeft:0} s restantes)" : "No activo") +
-            $"  | aplicado {s.FertilizerCount} veces");
+            (s.FertilizerActive ? $"{_plant.FertilizerTimeLeft:0} s" : "No activo") +
+            $"   ·   Usos: {s.FertilizerCount}");
 
         Set(gelText, "<b>Gel:</b> " +
-            (s.GelActive ? $"Activo ({_plant.GelTimeLeft:0} s restantes)" : "No activo") +
-            $"  | aplicado {s.GelCount} veces");
+            (s.GelActive ? $"{_plant.GelTimeLeft:0} s" : "No activo") +
+            $"   ·   Usos: {s.GelCount}");
 
         Set(healthText, $"<b>Salud:</b> {s.Health:0}%  {PlantInfoFormat.HealthLabel(s.Health, s.IsDead)}");
         Set(stressText, $"<b>Estrés:</b> {s.Stress:0}%  {PlantInfoFormat.StressLabel(s.Stress)}");
         if (valueText != null) valueText.text = ValueLabel(s);
 
+        if (book != null) return;
         if (healthBar != null) healthBar.value = s.Health / 100f;
         if (growthBar != null) growthBar.value = _plant.GrowthProgress;
         if (stressBar != null) stressBar.value = s.Stress / 100f;
@@ -136,8 +168,8 @@ public class PlantDetailPanel : TogglePanel
 
         PlantValue v = PlantValuation.Evaluate(s, _plant.SellSettings);
         return v.Sellable
-            ? $"<b>Valor de venta:</b> {GameEconomy.FormatMoney(v.Total)}"
-            : $"<b>Valor de venta:</b> aún no se puede vender (desde: {_plant.GetPhaseName(v.MinPhase)})";
+            ? $"Valor de venta\n<b>{GameEconomy.FormatMoney(v.Total)}</b>"
+            : $"<b>Venta disponible</b>\nA partir de la fase «{_plant.GetPhaseName(v.MinPhase)}»";
     }
 
     /// <summary>Asigna texto solo si el campo existe (los textos son opcionales).</summary>

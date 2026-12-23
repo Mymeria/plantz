@@ -2917,24 +2917,40 @@ MonoBehaviour:
     startsAtGrowthTime: 0
     heightCm: 2
     model: {fileID: 2662180802387565240}
-    description: Acabas de sembrar tu plantula
+    sana: {fileID: 21300000, guid: 1565ddcf0d504520b7592f96641f871d, type: 3}
+    debil: {fileID: 21300000, guid: e4083ec3ddc54208864c44915ecb92ee, type: 3}
+    critica: {fileID: 21300000, guid: 3c2fba53253e45009aae55018904b59e, type: 3}
+    muerta: {fileID: 21300000, guid: 5410cbc519bf41bc92ff528dd5e45732, type: 3}
+    description: "Acabas de sembrar tu plántula."
   - phase: 1
     displayName: Joven
     startsAtGrowthTime: 20
     heightCm: 8
     model: {fileID: 6045353646674179528}
+    sana: {fileID: 21300000, guid: b88af1814c014d7bb2f07236a8892f11, type: 3}
+    debil: {fileID: 21300000, guid: 6431e8b20c0d49f581e5485246385771, type: 3}
+    critica: {fileID: 21300000, guid: 20dc6ce911e84953b522faed3df8f441, type: 3}
+    muerta: {fileID: 21300000, guid: 62f07571c52844e7bf271e6fab2540d0, type: 3}
     description: Aparecen las primeras hojas.
   - phase: 2
     displayName: Madura
     startsAtGrowthTime: 50
     heightCm: 20
     model: {fileID: 6418408407172397816}
+    sana: {fileID: 21300000, guid: da69f5884b094bedb0c81d1e6d9c8b98, type: 3}
+    debil: {fileID: 21300000, guid: 8971f190afcc4b9eaf860837862573aa, type: 3}
+    critica: {fileID: 21300000, guid: f3b9ebe42d1d45c48ffa69a20e167e49, type: 3}
+    muerta: {fileID: 21300000, guid: b06f45a885314d7892eee950d4db9d6e, type: 3}
     description: "Crece el tallo y las ra\xEDces."
   - phase: 3
     displayName: GRANDE
     startsAtGrowthTime: 90
     heightCm: 40
     model: {fileID: 499314331606295872}
+    sana: {fileID: 21300000, guid: e3ab2d5f1ee14a74a281f12537f214fe, type: 3}
+    debil: {fileID: 21300000, guid: bff15399e046423784ae2503c9a64fec, type: 3}
+    critica: {fileID: 21300000, guid: 7b505145b5e344ceaf8120c20cc536ce, type: 3}
+    muerta: {fileID: 21300000, guid: 0b015d4ae66c4ef380b5ac744c64449e, type: 3}
     description: Follaje denso y fuerte.
   timeScale: 1
   startHealth: 80
@@ -3004,6 +3020,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlantDetailPanel
   panelRoot: {fileID: 2494210139824389530}
+  notebook: {fileID: 2800000, guid: d214bc8a1c5f41239bc767eb018db74a, type: 3}
   bindToOwnPlant: 1
   titleText: {fileID: 3682686673229711676}
   phaseText: {fileID: 7801458951779089801}

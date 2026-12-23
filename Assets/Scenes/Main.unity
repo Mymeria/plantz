@@ -1848,7 +1848,7 @@ MonoBehaviour:
     bloquearCamara: 1
     pausarCultivos: 1
   - titulo: "Cerrar la ficha"
-    texto: "¡Ya conoces el estado de tu lechuga! Pulsa Cerrar, arriba a la derecha, para volver al huerto."
+    texto: "¡Ya conoces el estado de tu lechuga! Pulsa la X dorada, arriba a la derecha, para volver al huerto."
     objetivo: 9
     boton: {fileID: 0}
     alSeleccionar: ""
@@ -8861,6 +8861,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShopWindow
   panelRoot: {fileID: 863446873}
+  notebook: {fileID: 2800000, guid: 6d37a00251104958b02c2e7c8d29353f, type: 3}
   sellableText: {fileID: 1551253759}
   totalText: {fileID: 858601918}
   sellAllButton: {fileID: 1054592780}

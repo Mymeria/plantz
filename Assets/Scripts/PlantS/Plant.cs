@@ -31,6 +31,24 @@ public class PlantPhaseConfig
     [Tooltip("Modelo 3D de esta fase (hijo del prefab). Solo el de la fase actual estará activo.")]
     public GameObject model;
 
+    [Header("Ilustración del cuaderno")]
+    [Tooltip("Imagen principal. También se usa cuando falta la variante del estado actual.")]
+    public Sprite sana;
+    [Tooltip("Salud entre 40% y menos del 70%. Opcional.")]
+    public Sprite debil;
+    [Tooltip("Salud inferior al 40% mientras siga viva. Opcional.")]
+    public Sprite critica;
+    [Tooltip("Cuando la planta ha muerto en esta fase. Opcional.")]
+    public Sprite muerta;
+
+    public Sprite Illustration(float health, bool dead)
+    {
+        Sprite variant = dead ? muerta :
+            health >= PlantInfoFormat.HealthyThreshold ? sana :
+            health >= PlantInfoFormat.WeakThreshold ? debil : critica;
+        return variant != null ? variant : sana;
+    }
+
     [TextArea(2, 3)] public string description;
 }
 
@@ -86,7 +104,7 @@ public class Plant : MonoBehaviour
     [Tooltip("Nombre que se muestra en el panel de información.")]
     [SerializeField] private string plantName = "Planta";
 
-    [Header("Fases (5)")]
+    [Header("Fases de crecimiento")]
     [SerializeField] private PlantPhaseConfig[] phases = new PlantPhaseConfig[5];
 
     [Header("Efecto de crecimiento")]
@@ -189,6 +207,9 @@ public class Plant : MonoBehaviour
     // ------------------------------- PROPIEDADES PÚBLICAS ------------------------------
 
     public bool IsDead => _isDead;
+    public int PhaseNumber => Mathf.Max(0, _phaseIndex) + 1;
+    public int PhaseCount => phases.Length;
+    public Sprite NotebookSprite => phases[PhaseNumber - 1].Illustration(_health, _isDead);
     public PlantPhase CurrentPhase => phases[Mathf.Max(0, _phaseIndex)].phase;
 
     /// <summary>Nombre de la planta para mostrar en UI.</summary>
