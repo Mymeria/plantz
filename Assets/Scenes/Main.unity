@@ -1991,7 +1991,9 @@ MonoBehaviour:
   - type: 4
     itemPrefab: {fileID: 769673904742477395, guid: a5c1493352753ce4d9f26ea2d7c8bca2, type: 3}
     heldEulerAngles: {x: 0, y: 0, z: 0}
-    hoverHeight: 0
+    hoverHeight: 0.42
+    heldScale: 0.65
+    rightOffset: 0.22
     useTiltAngle: 0
     tiltSeconds: 0.05
     plantEffectPrefab: {fileID: 0}
@@ -4511,7 +4513,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PauseMenu
   panelRoot: {fileID: 159966794}
   openButton: {fileID: 1700347076}
-  resumeButton: {fileID: 0}
+  resumeButton: {fileID: 615429668}
+  restartTutorial: {fileID: 1062009661}
+  tutorial: {fileID: 316655982}
+  volume: {fileID: 2036533354}
+  notebook: {fileID: 2800000, guid: 7a782cab459b43bb8f366a92a5004774, type: 3}
   quitButton: {fileID: 1815687119}
   openWithEscape: 1
   pauseAudio: 0

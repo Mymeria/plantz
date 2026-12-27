@@ -17,6 +17,10 @@ public class ToolConfig
     [Tooltip("Altura del modelo sobre la planta (o sobre el suelo si no apunta a ninguna).")]
     [Min(0f)] public float hoverHeight = 1f;
 
+    [Min(0.01f)] public float heldScale = 1f;
+    [Tooltip("Desplazamiento visual hacia la derecha de la cámara, sin mover el objetivo.")]
+    public float rightOffset;
+
     [Header("Animación de uso")]
     [Tooltip("Grados que se inclina el modelo al usarlo (como derramando). 0 = no se inclina.")]
     public float useTiltAngle = 100f;
@@ -174,7 +178,7 @@ public class ToolController : MonoBehaviour, IHandHolder
             position = ground + Vector3.up * _config.hoverHeight;
             hasPosition = true;
         }
-        if (hasPosition) _held.Instance.transform.position = position;
+        if (hasPosition) _held.Instance.transform.position = position + worldCamera.transform.right * _config.rightOffset;
 
         // 2) ¿Se puede usar aquí?
         bool overUI = GameInput.IsPointerOverUI;
@@ -254,6 +258,10 @@ public class ToolController : MonoBehaviour, IHandHolder
         if (model != null) model.PlayEffect();
         if (cfg.type == ToolType.Fertilizer && item.Instance.TryGetComponent(out FertilizerPour pour))
             pour.Play(plantPos);
+        if (cfg.type == ToolType.Water && item.Instance.TryGetComponent(out WaterPour water))
+            water.Play(plantPos);
+        if (cfg.type == ToolType.Shovel && item.Instance.TryGetComponent(out ShovelImpact impact))
+            impact.Play(plantPos);
         cfg.useSound?.Play(); // sonido de la herramienta, en el momento del contacto
 
         if (cfg.plantEffectPrefab != null)
@@ -304,8 +312,9 @@ public class ToolController : MonoBehaviour, IHandHolder
     {
         _held = new HeldItem(_config.itemPrefab, Vector3.zero, Quaternion.Euler(_config.heldEulerAngles),
             validColor, invalidColor);
+        _held.Instance.transform.localScale *= _config.heldScale;
 
         if (GameInput.TryGetGroundPoint(worldCamera, GroundY, out Vector3 p))
-            _held.Instance.transform.position = p + Vector3.up * _config.hoverHeight;
+            _held.Instance.transform.position = p + Vector3.up * _config.hoverHeight + worldCamera.transform.right * _config.rightOffset;
     }
 }

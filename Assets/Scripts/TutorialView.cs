@@ -5,7 +5,7 @@ using UnityEngine.UI;
 // Coordenadas del lienzo en unidades de diseño, con origen abajo a la izquierda.
 internal sealed class TutorialView
 {
-    private readonly RectTransform canvas, root, card, arrow, replay, skip, next;
+    private readonly RectTransform canvas, root, card, arrow, skip, next;
     private readonly Image portrait, center;
     private readonly RectTransform fallback;
     private readonly Sprite character;
@@ -22,7 +22,7 @@ internal sealed class TutorialView
     private float Height => canvas.rect.height;
 
     public TutorialView(Transform parent, Sprite character, Sprite bubble, Sprite pointer, Sprite advance,
-        UnityAction onNext, UnityAction onSkip, UnityAction onReplay)
+        UnityAction onNext, UnityAction onSkip)
     {
         this.character = character;
         canvas = Node(parent, "Tutorial UI");
@@ -67,9 +67,7 @@ internal sealed class TutorialView
         Place(next, 553, 12, 199, 45);
         nextLabel = next.GetComponentInChildren<Text>();
         skip = Action(root, "Omitir tutorial", onSkip, Ink, Cream);
-        replay = Action(canvas, "Repetir tutorial", onReplay, Ink, Cream);
         Show(false);
-        Replay(false);
     }
 
     private void Gardener()
@@ -95,11 +93,6 @@ internal sealed class TutorialView
     }
 
     public void Show(bool visible) => root.gameObject.SetActive(visible);
-    public void Replay(bool visible)
-    {
-        if (replay.gameObject.activeSelf != visible) replay.gameObject.SetActive(visible);
-        if (visible) Place(replay, Width - 280, Height - 90, 245, 58);
-    }
 
     public void Display(GardenTutorial.Step step, string name, int index, int count, bool applying, bool world)
     {

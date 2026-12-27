@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Los dos fondos comparten la misma retícula de 1200 x 720, con origen arriba a la izquierda.
+// Los fondos comparten la misma retícula de 1200 x 720, con origen arriba a la izquierda.
 internal sealed class NotebookView
 {
     private readonly RectTransform book;
@@ -80,6 +80,25 @@ internal sealed class NotebookView
         colors.fadeDuration = .08f;
         button.colors = colors;
         graphic.canvasRenderer.SetColor(Color.clear);
+    }
+
+    public void PauseAction(Button button, int y, string caption)
+    {
+        Control(button, 687, y, 376, 76);
+        foreach (Transform child in button.transform) child.gameObject.SetActive(false);
+        Field(null, 694, y, 362, 70, 29, FontStyles.Bold, Color.white).text = caption;
+    }
+
+    public void PauseVolume(Slider slider)
+    {
+        Position((RectTransform)slider.transform, 692, 207, 273, 45);
+        slider.fillRect.GetComponent<Image>().color = Forest;
+        slider.handleRect.sizeDelta = new Vector2(28, 0);
+        slider.targetGraphic.color = new Color32(185, 97, 46, 255);
+        var percent = Field(null, 972, 205, 100, 49, 26, FontStyles.Bold, Forest);
+        void Display(float value) => percent.text = $"{Mathf.RoundToInt(value * 100f)}%";
+        Display(slider.value);
+        slider.onValueChanged.AddListener(Display);
     }
 
     public void Sell(Button button)

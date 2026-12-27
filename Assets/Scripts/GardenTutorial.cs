@@ -58,7 +58,7 @@ public class GardenTutorial : MonoBehaviour
     private void Start()
     {
         plot = huerto.GetComponent<Collider>();
-        view = new TutorialView(transform, personaje, globo, flecha, continuar, Advance, Finish, Begin);
+        view = new TutorialView(transform, personaje, globo, flecha, continuar, Advance, Finish);
         if (iniciarPrimeraVez && PlayerPrefs.GetInt(Key) == 0) Begin();
     }
 
@@ -183,7 +183,6 @@ public class GardenTutorial : MonoBehaviour
     private void LateUpdate()
     {
         if (view == null) return;
-        view.Replay(PauseMenu.IsPaused && !Running);
         if (active != this) return;
         if ((Objective == Goal.ElegirLechuga && siembra.IsHoldingPlant) ||
             (Objective == Goal.Inspeccionar && detail != null && detail.IsOpen) ||
@@ -228,7 +227,6 @@ public class GardenTutorial : MonoBehaviour
     private void OnDisable()
     {
         if (active == this) StopGuide();
-        view?.Replay(false);
     }
 
     private void StopGuide()

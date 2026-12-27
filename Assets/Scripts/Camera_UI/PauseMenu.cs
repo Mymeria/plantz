@@ -18,6 +18,12 @@ public class PauseMenu : TogglePanel, IHandHolder
 {
     public static PauseMenu Instance { get; private set; }
 
+    [SerializeField] private Texture2D notebook;
+    [SerializeField] private Slider volume;
+    [SerializeField] private Button restartTutorial;
+    [SerializeField] private GardenTutorial tutorial;
+    private NotebookView book;
+
     [Header("Botones")]
     [Tooltip("Opcional: botón (ej. un engranaje en la pantalla) que abre/cierra el menú.")]
     [SerializeField] private Button openButton;
@@ -81,7 +87,22 @@ public class PauseMenu : TogglePanel, IHandHolder
 
     // ---------- Abrir / cerrar ----------
 
-    protected override void OnShown() => Pause();
+    protected override void OnShown()
+    {
+        Pause();
+        if (book != null || notebook == null) return;
+        var cross = new GameObject("Cerrar pausa", typeof(RectTransform), typeof(Image), typeof(Button));
+        cross.transform.SetParent(panelRoot.transform, false);
+        var close = cross.GetComponent<Button>();
+        close.onClick.AddListener(Hide);
+        book = new NotebookView(panelRoot, notebook, close, null);
+        panelRoot.GetComponentInParent<Canvas>().rootCanvas.sortingOrder = 30;
+        book.PauseVolume(volume);
+        book.PauseAction(resumeButton, 310, "Continuar");
+        book.PauseAction(restartTutorial, 401, "Reiniciar tutorial");
+        book.PauseAction(quitButton, 492, "Salir del juego");
+        restartTutorial.onClick.AddListener(tutorial.Begin);
+    }
     protected override void OnHidden() => Resume();
 
     /// <summary>IHandHolder: otro sistema tomó la mano; el menú se cierra y el juego sigue.</summary>

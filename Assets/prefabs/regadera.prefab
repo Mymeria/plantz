@@ -110,6 +110,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21e081e053f12c14088bda7f516599a3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3843287747913099731}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21e081e053f12c14088bda7f516599a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3843287747913099732}
   m_SourcePrefab: {fileID: 100100000, guid: 21e081e053f12c14088bda7f516599a3, type: 3}
 --- !u!1 &769673904742477395 stripped
 GameObject:
@@ -147,3 +150,23 @@ MonoBehaviour:
   clip: {fileID: -9152644806167665348, guid: 21e081e053f12c14088bda7f516599a3, type: 3}
   playOnEnable: 0
   speed: 1
+--- !u!114 &3843287747913099732
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 769673904742477395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 239290084a524fd4ad37484a385b67f2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::WaterPour
+  waterMaterial: {fileID: 2100000, guid: d7c4f0e68fd74db29f2db66ece712bcd, type: 2}
+  pixel: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+  nozzle: {fileID: 0}
+  tipOffset: {x: 0, y: 0.41, z: 0.224}
+  delay: 0.27
+  duration: 0.65
+  dropsPerSecond: 215
+  spread: 0.09
